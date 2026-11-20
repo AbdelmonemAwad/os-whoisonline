@@ -139,6 +139,19 @@
         let portal_stopped = false;
 
         /*
+         * Whether the grid's next request asks for the services read afresh. Each search, sort and page of
+         * the grid is a request of its own, and configd keeps the reading 5 s for them (the action's
+         * cache_ttl); the page reads afresh when it opens - the grid's first request - at Refresh, and
+         * after a Disconnect (settled point 7).
+         */
+        let fresh = true;
+
+        function read_again() {
+            fresh = true;
+            $('#grid-sessions').bootgrid('reload');
+        }
+
+        /*
          * Four cards, one for each service (settled point 1): how many are connected through it, or that it
          * is not running, could not be read, or is not shown to this user, who may not open its page - and
          * for the captive portal stopped with clients it let in still passing, amber: Services' stop ends
@@ -248,7 +261,7 @@
                                                 message: said[1]
                                             });
                                         }
-                                        $('#grid-sessions').bootgrid('reload');
+                                        read_again();
                                     });
                             }
                         });
@@ -267,6 +280,11 @@
                     const wanted = $('#service_filter').val();
                     if (wanted && wanted.length > 0) {
                         request['service'] = wanted;
+                    }
+                    /* the services read afresh; else configd's reading of the last 5 s */
+                    if (fresh) {
+                        request['fresh'] = 1;
+                        fresh = false;
                     }
                     return request;
                 },
@@ -314,9 +332,9 @@
         });
         $('#service_filter_container').detach().insertAfter('#grid-sessions-header .search');
 
-        $('#refreshAct').click(function () {
-            $('#grid-sessions').bootgrid('reload');
-        });
+        /* Refresh, the page's and the grid's own alike, and the reading after a Disconnect: afresh */
+        $('#refreshAct').click(read_again);
+        $('#grid-sessions-refresh-button').off('click').on('click', read_again);
 
         cards_wait('#wo-cards', [service_text.portal, service_text.openvpn, service_text.ipsec, service_text.wireguard]);
     });
@@ -326,7 +344,7 @@
 <div class="text-muted clearfix" style="padding: 0 0 10px;">
     <button id="refreshAct" class="btn btn-default btn-xs pull-right" type="button" title="{{ lang._('Refresh') }}"><i class="fa fa-fw fa-refresh"></i></button>
     <i id="wo-progress" class="pull-right" style="margin-inline-end: 6px;"></i>
-    <span>{{ lang._('Read from each service as its own page reads it, when this page opens and at Refresh; nothing is kept.') }}</span>
+    <span>{{ lang._('Read from each service as its own page reads it, when this page opens, at Refresh and after a Disconnect; a search, a sort or another page within 5 s of a reading uses it. No history is kept.') }}</span>
     <span id="wo-xgs" style="display: none;">{{ lang._('os-xgs-npu is installed: Disconnect drops a portal session\'s connections on the coprocessor first where XGS: Settings has Cut in hardware on; once the portal has let the session go, every connection of its addresses is handed back to the host, where pf turns it away.') }}</span>
     <span id="wo-alone" style="display: none;">{{ lang._('Without os-xgs-npu, Disconnect is the portal\'s and OpenVPN\'s own.') }}</span>
     <div id="wo-none" class="text-warning" style="display: none;">{{ lang._('You may not open the page of any of these services, so none of their sessions is shown.') }}</div>

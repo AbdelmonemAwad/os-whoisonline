@@ -35,12 +35,16 @@ class SessionsController extends ApiControllerBase
     /**
      * The grid: the sessions the user may see, filtered by service, searched and sorted as OPNsense's
      * grids are; and, from the same reading, the four cards (sources), whether os-xgs-npu is installed
-     * and when it was read. One reading of the services per Refresh, for the grid and the cards alike.
+     * and when it was read. One reading of the services for the grid and the cards alike: configd keeps
+     * the action's answer 5 s (cache_ttl), which the grid's search, sort and paging use; the page asks
+     * for a fresh one (fresh=1) when it opens, at Refresh and after a Disconnect, which configd's "!"
+     * before the action gives, as OPNsense's own filter rule statistics are read afresh.
      */
     public function searchAction()
     {
         $mayOpen = $this->mayOpen();
-        $answer = json_decode((string)(new Backend())->configdRun('whoisonline list'), true);
+        $fresh = $this->request->has('fresh') && (string)$this->request->get('fresh') === '1';
+        $answer = json_decode((string)(new Backend())->configdRun(($fresh ? '!' : '') . 'whoisonline list'), true);
         $view = Sessions::view(is_array($answer) ? $answer : null, $mayOpen, Names::read(Sessions::visible($mayOpen)));
         $wanted = $this->request->has('service') ? $this->request->get('service') : null;
         $filter = null;

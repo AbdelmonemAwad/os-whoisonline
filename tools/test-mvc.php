@@ -15,7 +15,9 @@
  * The collector's answer is tools/fixtures/sessions-answer.json, which tools/test-sessions.py checks is
  * the collector's own on the recorded answers of each service.
  *
- * What is checked: a user who may open every service's page sees the four cards and every session, each
+ * What is checked: the services read afresh only where the page asks (configd's "!"), else configd's
+ * reading of the last 5 s, and the ACL asked a service at a time, not a row at a time; a user who may
+ * open every service's page sees the four cards and every session, each
  * named as its service's own page names it; a user who may open only some sees only theirs, and of the
  * others a card that says so and nothing else; Disconnect only on the portal's and OpenVPN's sessions,
  * and only for a user who may call that service's own disconnect; the filter by service; each field
@@ -104,22 +106,24 @@ namespace OPNsense\Core {
         public static $answers = [];
         public static $asked = [];
 
+        /* configd's preludes - "!" flushes the action's cached answer first - are no part of the action */
         public function configdRun($event, $detach = false)
         {
             self::$asked[] = [$event];
-            return self::$answers[$event] ?? '';
+            return self::$answers[ltrim($event, '!& ')] ?? '';
         }
 
         public function configdpRun($event, $params = [], $detach = false)
         {
             self::$asked[] = [$event, $params];
-            return self::$answers[$event] ?? '';
+            return self::$answers[ltrim($event, '!& ')] ?? '';
         }
     }
 
     class ACL
     {
         public static $patterns = [];
+        public static $calls = 0;
 
         /* OPNsense 26.7's own (models/OPNsense/Core/ACL.php) */
         public function urlMatch($url, $urlmask)
@@ -132,6 +136,7 @@ namespace OPNsense\Core {
 
         public function isPageAccessible($username, $url)
         {
+            self::$calls++;
             foreach (self::$patterns[$username] ?? [] as $mask) {
                 if ($this->urlMatch($url, $mask)) {
                     return true;
@@ -348,6 +353,27 @@ namespace {
     }
 
     /* --- a user who may open every service's page ------------------------------------------------------- */
+
+    $out = search('root', ['fresh' => '1']);
+    check('the page opening, at Refresh, after a Disconnect (fresh=1): the services read afresh - configd\'s "!" '
+        . 'before the action, which flushes its kept answer', [Backend::$asked, count($out['rows'])],
+        [[['!whoisonline list']], 11]);
+    search('root', ['fresh' => 'yes']);
+    check('fresh as anything else: configd\'s reading of the last 5 s', Backend::$asked, [['whoisonline list']]);
+    ACL::$calls = 0;
+    search('all');
+    $few = ACL::$calls;
+    $many = json_decode($answer, true);
+    for ($i = 0; $i < 200; $i++) {
+        $many['sessions'][] = ['service' => 'portal', 'where' => '0', 'id' => sprintf('bWFueS1sb2dpbnMt%04d', $i),
+            'user' => 'u' . $i, 'address' => '192.0.2.' . ($i % 250)];
+    }
+    Backend::$answers['whoisonline list'] = json_encode($many);
+    ACL::$calls = 0;
+    $out = search('all');
+    check('the ACL asked a service at a time, not a row at a time: as many questions for 211 rows as for 11',
+        [count($out['rows']), ACL::$calls, $few < 20], [211, $few, true]);
+    Backend::$answers['whoisonline list'] = $answer;
 
     $out = search('root');
     check('one reading of the services for the grid and the cards', Backend::$asked, [['whoisonline list']]);

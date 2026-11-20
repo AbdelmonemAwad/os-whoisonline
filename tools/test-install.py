@@ -219,6 +219,8 @@ with tempfile.TemporaryDirectory() as tmp:
           'the reading for any caller, as the services\' own listings',
           re.findall(r'^\[(\w+)\][^[]*?^allowed_groups:([\w,]*)$', actions, re.M | re.S),
           [('disconnect', 'wheel,wwwonly')])
+    check('configd keeps the reading 5 s, for the grid\'s search, sort and paging to use; the disconnect never',
+          re.findall(r'^\[(\w+)\][^[]*?^cache_ttl:(\d+)$', actions, re.M | re.S), [('list', '5')])
     for name in ('sessions.py', 'disconnect.py'):
         check('%s: run by OPNsense\'s own Python' % name, open(os.path.join(ROOT, 'src/opnsense/scripts/whoisonline', name),
               encoding='utf-8').readline().strip(), '#!/usr/local/bin/python3')

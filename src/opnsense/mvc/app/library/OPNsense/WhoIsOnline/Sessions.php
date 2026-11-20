@@ -109,10 +109,15 @@ class Sessions
             $source = is_array($answer) && is_array($answer['sources'] ?? null) ? ($answer['sources'][$service] ?? null) : null;
             $sources[] = self::source($service, $source);
         }
+        /* whether this user may disconnect a session of each service, asked of the ACL once a service */
+        $may = [];
+        foreach (array_keys(self::SERVICES) as $service) {
+            $may[$service] = in_array($service, $visible, true) && self::mayDisconnect($service, $mayOpen);
+        }
         $rows = [];
         $sessions = is_array($answer) && is_array($answer['sessions'] ?? null) ? $answer['sessions'] : [];
         foreach ($sessions as $session) {
-            $row = is_array($session) ? self::row($session, $visible, $mayOpen, is_array($names) ? $names : []) : null;
+            $row = is_array($session) ? self::row($session, $visible, $may, is_array($names) ? $names : []) : null;
             if ($row !== null && !isset($rows[$row['key']])) {
                 $rows[$row['key']] = $row;
             }
@@ -195,8 +200,9 @@ class Sessions
 
     /**
      * One session as a row of the grid, or null when it is not one this user may see or not in its form
+     * @param array $may {service: whether this user may disconnect its sessions}
      */
-    private static function row($session, $visible, $mayOpen, $names)
+    private static function row($session, $visible, $may, $names)
     {
         $service = (string)($session['service'] ?? '');
         if (!in_array($service, $visible, true)) {
@@ -242,7 +248,7 @@ class Sessions
                initialize_fixed()), so one disconnected stays out until the portal starts again, and the
                device has no way back meanwhile. It is changed in Services: Captive Portal:
                Administration, and has no Disconnect here. */
-            'can_disconnect' => $kind === '' && self::mayDisconnect($service, $mayOpen),
+            'can_disconnect' => $kind === '' && !empty($may[$service]),
         ];
     }
 

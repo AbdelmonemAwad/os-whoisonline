@@ -103,7 +103,7 @@ class Node {
 const byId = {};
 
 function element(id) {
-    return (byId[id] = byId[id] || new Node('div'));
+    return (byId[id] = byId[id] || Object.assign(new Node('div'), {id: id}));
 }
 
 function wrap(nodes) {
@@ -197,6 +197,10 @@ function wrap(nodes) {
             nodes.forEach(n => (n.handlers[event] = fn));
             return w;
         },
+        off(event) {
+            nodes.forEach(n => delete n.handlers[event]);
+            return w;
+        },
         detach() {
             nodes.forEach(n => (n.detached = true));
             return w;
@@ -209,7 +213,12 @@ function wrap(nodes) {
             return w;
         },
         UIBootgrid(options) {
-            nodes.forEach(n => (n.grid = options));
+            nodes.forEach(n => {
+                n.grid = options;
+                /* the wrapper's own Refresh in the grid's header (opnsense_bootgrid.js, _renderActionBar()):
+                   the grid read again, its request as the requestHandler makes it */
+                element(n.id + '-refresh-button').handlers.click = () => (n.reloads = (n.reloads || 0) + 1);
+            });
             return w;
         },
         bootgrid(what) {
@@ -367,14 +376,19 @@ check('no answer the page can read: the four cards red, saying so; nothing said 
         ['bad', 'error', 'The reading of the services failed.'], ['bad', 'error', 'The reading of the services failed.']],
     false, false, false]);
 
-/* the filter by service, in the grid's own request */
+/* the grid's requests: the first - the page opening - asks for the services read afresh, the next (a search,
+   a sort, another page) use configd's reading of the last 5 s */
 element('service_filter').props.value = [];
-check('no service chosen: the request as it was', grid.options.requestHandler({current: 1}), {current: 1});
+check('the grid\'s first request, as the page opens: the services read afresh', grid.options.requestHandler({current: 1}),
+    {current: 1, fresh: 1});
+check('no service chosen: the request as it was - a search, a sort or a page: no fresh reading',
+    grid.options.requestHandler({current: 1, searchPhrase: 'ali'}), {current: 1, searchPhrase: 'ali'});
 element('service_filter').props.value = ['ipsec', 'wireguard'];
 check('services chosen: sent', grid.options.requestHandler({current: 1}), {current: 1, service: ['ipsec', 'wireguard']});
 const before = element('grid-sessions').reloads || 0;
 element('service_filter').handlers.change();
-check('a change of the filter reads the grid again', element('grid-sessions').reloads, before + 1);
+check('a change of the filter reads the grid again, from the same reading', [element('grid-sessions').reloads,
+    grid.options.requestHandler({current: 1}).fresh], [before + 1, undefined]);
 
 /* the formatters */
 const f = grid.options.formatters;
@@ -422,6 +436,8 @@ check('Disconnect: the service, the instance and the id as they are, sent', aske
     ['POST', '/api/whoisonline/sessions/disconnect', {service: 'openvpn', where: 'f4c2b6a0-3d1e-4c5b-9a8f-0e1d2c3b4a59',
         id: 'udp4:203.0.113.7:51234'}]);
 check('Disconnect done: no alert, the grid and the cards read again', [alerts.length, element('grid-sessions').reloads], [0, reloads + 1]);
+check('after a Disconnect: the services read afresh, once', [grid.options.requestHandler({current: 1}).fresh,
+    grid.options.requestHandler({current: 1}).fresh], [1, undefined]);
 check('Disconnect: the spinner beside Refresh while it runs, gone after', element('wo-progress').classes, []);
 let spinning = null;
 answers['/api/whoisonline/sessions/disconnect'] = {status: 'disconnected'};
@@ -488,9 +504,14 @@ check('a portal session one of whose addresses the zone still lets through after
     'or when the portal starts again.']);
 
 /* Refresh */
+grid.options.requestHandler({current: 1});
 reloads = element('grid-sessions').reloads;
 element('refreshAct').handlers.click();
-check('Refresh: the grid read again, and the cards with it', element('grid-sessions').reloads, reloads + 1);
+check('Refresh: the grid read again, and the cards with it, the services afresh', [element('grid-sessions').reloads,
+    grid.options.requestHandler({current: 1}).fresh, grid.options.requestHandler({current: 1}).fresh], [reloads + 1, 1, undefined]);
+element('grid-sessions-refresh-button').handlers.click();
+check('the grid\'s own Refresh in its header: the same - read again, afresh', [element('grid-sessions').reloads,
+    grid.options.requestHandler({current: 1}).fresh], [reloads + 2, 1]);
 
 console.log(failed ? failed + ' of ' + checks + ' checks failed' : checks + ' checks passed');
 process.exit(failed ? 1 : 0);

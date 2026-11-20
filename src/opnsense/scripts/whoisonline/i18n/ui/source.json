@@ -34,7 +34,7 @@
  "Out",
  "Page",
  "Peers",
- "Read from each service as its own page reads it, when this page opens and at Refresh; nothing is kept.",
+ "Read from each service as its own page reads it, when this page opens, at Refresh and after a Disconnect; a search, a sort or another page within 5 s of a reading uses it. No history is kept.",
  "Refresh",
  "Reporting: Who Is Online",
  "Servers",
