@@ -35,7 +35,9 @@ class Sessions
         'ipsec' => ['page' => '/ui/ipsec/sessions', 'search' => true, 'disconnect' => null],
         'wireguard' => ['page' => '/ui/wireguard/diagnostics', 'search' => false, 'disconnect' => null],
     ];
-    const STATES = ['running', 'not_running', 'error'];
+    /* a service's state: running, not running, could not be read - or the captive portal stopped while
+       clients it let in still pass, its rules and tables being kept by the stop */
+    const STATES = ['running', 'stopped', 'not_running', 'error'];
     const WHY = '/^[a-z_]{1,16}$/D';
     /* what names where a session runs: a zone's number, an instance's uuid or vpnid, an IPsec connection's
        name, a WireGuard interface */

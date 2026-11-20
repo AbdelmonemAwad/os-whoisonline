@@ -346,6 +346,18 @@ grid.options.responseHandler({
 check('an error with the service\'s first line after the reason; a reason not known: only the line, as text',
     cards().map(c => c.sub), ['Its answer could not be read. Execute error', 'The service is stopped.',
         'It did not answer in time.', 'a <b> tag']);
+const stopped_reading = {
+    rows: [], xgs: false, sources: [
+        {service: 'portal', state: 'stopped', count: 2, zones: 1},
+        {service: 'openvpn', state: 'running', count: 0, servers: 1, failed: 0},
+        {service: 'ipsec', state: 'running', count: 0, connections: 0},
+        {service: 'wireguard', state: 'not_running', why: 'no_instance', count: 0}
+    ]
+};
+grid.options.responseHandler(stopped_reading);
+check('the captive portal stopped, the clients it let in still passing: amber, their count, what that means',
+    cards()[0], {cls: 'warn', key: 'Captive Portal', value: n(2),
+        sub: 'Stopped: the clients it let in still pass, nobody new can log in, and no timeout ends them.'});
 grid.options.responseHandler({rows: [], xgs: false, sources: ['portal', 'openvpn', 'ipsec', 'wireguard'].map(s => ({service: s, state: 'hidden'}))});
 check('a user who may open none of the four pages: said', element('wo-none').shown, true);
 grid.options.responseHandler(null);
@@ -455,6 +467,25 @@ for (const [answer, type, message] of [
     check('Disconnect ' + JSON.stringify(answer) + ': ' + (type ? 'said as such' : 'nothing more to say'),
         alerts.length ? [alerts[0].type, alerts[0].message] : null, type ? [type, message] : null);
 }
+/* the captive portal stopped: a login disconnected cannot log in again until it starts */
+const usual = 'The session ends now, by its service&#039;s own action. The user can log in or connect again.';
+grid.options.responseHandler(stopped_reading);
+disconnect.method({}, {getData: () => alice});
+check('a login of a stopped captive portal: the dialog says nobody can log in again until it starts',
+    dialogs[dialogs.length - 1].message, 'The session ends now, by the captive portal&#039;s own action. The captive ' +
+    'portal is stopped: nobody can log in again until it starts.');
+disconnect.method({}, {getData: () => dave});
+check('an OpenVPN client meanwhile: the dialog as ever', dialogs[dialogs.length - 1].message, usual);
+grid.options.responseHandler(running);
+disconnect.method({}, {getData: () => alice});
+check('the portal running again: the dialog as ever', dialogs[dialogs.length - 1].message, usual);
+alerts.length = 0;
+answers['/api/whoisonline/sessions/disconnect'] = {status: 'disconnected', dropped: 1, released: 0, left: 1};
+dialogs[dialogs.length - 1].callback(true);
+check('a portal session one of whose addresses the zone still lets through after the wait: said',
+    alerts.length ? [alerts[0].type, alerts[0].message] : null, ['warning', 'Disconnected, but the zone still lets ' + n(1) +
+    ' of its addresses through, until the captive portal&#039;s background process takes them out: at its next round, ' +
+    'or when the portal starts again.']);
 
 /* Refresh */
 reloads = element('grid-sessions').reloads;

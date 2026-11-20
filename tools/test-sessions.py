@@ -11,8 +11,10 @@ configctl() answered from them; configctl() itself is run against stand-ins of t
 one missing.
 
 What is checked: a row for each session the services' own pages would show, with its user, address, start
-and traffic as the service counts them; nothing for an empty answer, which is an answer ([] and {});
-each way a service does not run said as such, the portal's before its sessions are asked for; an answer
+and traffic as the service counts them - a zone's allowed subnet as written; nothing for an empty answer,
+which is an answer ([] and {}); each way a service does not run said as such, the portal's before its
+sessions are asked for; the portal stopped, the sessions its zones' pf tables still hold rows under a
+state of their own, as the stop leaves its rules and tables, and pfctl's table read; an answer
 that is not what it should be that service's error, with its first line, and the other services read all
 the same; a source that raises, one that hangs and a configctl that is not there; one JSON object printed,
 exit status 0, whatever happens, and nothing written.
@@ -209,11 +211,49 @@ try:
 finally:
     shutil.rmtree(tmp)
 
-box = Box(but(('captiveportal', 'status'), 'captiveportal is not running.\n'))
-answer = box.collect()
-check('the service stopped: not running, and its sessions, which list_clients still gives, not asked for',
-      (without(answer['sources']['portal'], 'seconds'), ('captiveportal', 'list_clients', '') in box.asked),
-      ({'state': 'not_running', 'why': 'stopped', 'count': 0}, False))
+# The service stopped: its rules and its zones' tables stay, so who is in a table still passes.
+REAL_IN_TABLE = sessions.in_table
+tables_asked = []
+
+
+def tables(held):
+    """in_table() answering from {zone: what its table holds}, each look written down."""
+    def look(zone):
+        tables_asked.append(zone)
+        found = held.get(zone, set())
+        return None if found is None else {sessions.network(a) for a in found}
+    return look
+
+
+STOPPED = but(('captiveportal', 'status'), 'captiveportal is not running.\n')
+try:
+    sessions.in_table = tables({'0': {'192.0.2.10', '2001:db8:10::77'}})
+    del tables_asked[:]
+    box = Box(STOPPED)
+    answer = box.collect()
+    check('the service stopped, its zone\'s table still holding two sessions\' addresses (one by a roaming address): '
+          'those two rows, under "stopped" - they still pass', (without(answer['sources']['portal'], 'seconds'),
+                                                                 [r['user'] for r in rows_of(answer, 'portal')]),
+          ({'state': 'stopped', 'zones': 1, 'count': 2}, ['alice', 'bob']))
+    check('its sessions read from list_clients, which goes on listing after the stop; the zone\'s table looked at once',
+          (('captiveportal', 'list_clients', '') in box.asked, tables_asked), (True, ['0']))
+    sessions.in_table = tables({'0': set()})
+    check('stopped, the table holding nobody: not running, no row',
+          without(Box(STOPPED).collect()['sources']['portal'], 'seconds'), {'state': 'not_running', 'why': 'stopped', 'count': 0})
+    sessions.in_table = tables({'0': None})
+    answer = Box(STOPPED).collect()
+    check('stopped, the table not to be read: every session kept - it may pass',
+          (answer['sources']['portal']['state'], len(rows_of(answer, 'portal'))), ('stopped', 3))
+    box = Box(but(('captiveportal', 'list_clients', ''), 'Execute error\n'))
+    box.answers[('captiveportal', 'status')] = 'captiveportal is not running.\n'
+    check('stopped, and its sessions not to be read (its database unmigrated, so it has not run since the update): not '
+          'running, not an error', without(box.collect()['sources']['portal'], 'seconds'),
+          {'state': 'not_running', 'why': 'stopped', 'count': 0})
+    del tables_asked[:]
+    Box().collect()
+    check('running: no table looked at - the portal keeps its table itself', tables_asked, [])
+finally:
+    sessions.in_table = REAL_IN_TABLE
 box = Box(but(('captiveportal', 'status'), 'Action not found.\n'))
 check('a status that says neither: the portal\'s error, with its words',
       without(box.collect()['sources']['portal'], 'seconds'),
@@ -330,6 +370,28 @@ try:
     check('an action that hangs: left at the timeout', (said, time.monotonic() - started < 3), ((None, 'timeout'), True))
     sessions.CONFIGCTL = os.path.join(tmp, 'none')
     check('no configctl: said', sessions.configctl('wireguard', 'show'), (None, 'no_configctl'))
+
+    # a zone's pf table, as pfctl shows it
+    pfctl = os.path.join(tmp, 'pfctl')
+    with open(pfctl, 'w') as handle:
+        handle.write('#!/bin/sh\ncase "$2" in\n'
+                     '__captiveportal_zone_0) printf "   192.0.2.10\\n   192.0.2.128/25\\n   2001:DB8:10:0::77\\n" ;;\n'
+                     '__captiveportal_zone_1) echo "pfctl: Table does not exist." >&2; exit 1 ;;\n'
+                     '__captiveportal_zone_2) sleep 5 ;;\n'
+                     '*) echo "pfctl: DIOCRGETADDRS: Operation not permitted" >&2; exit 1 ;;\nesac\n')
+    os.chmod(pfctl, 0o755)
+    saved_pf = sessions.PFCTL, sessions.PF_TIMEOUT
+    sessions.PFCTL, sessions.PF_TIMEOUT = pfctl, 1
+    check('a zone\'s table read with pfctl: each address and network in one form', sessions.in_table('0'),
+          {'192.0.2.10/32', '192.0.2.128/25', '2001:db8:10::77/128'})
+    check('a table pf does not have: nobody in it', sessions.in_table('1'), set())
+    started = time.monotonic()
+    check('pfctl refusing, hanging past its time, or not there: not known', [sessions.in_table('3'), sessions.in_table('2')],
+          [None, None])
+    check('the hanging one left at its time', time.monotonic() - started < 3, True)
+    sessions.PFCTL = os.path.join(tmp, 'none')
+    check('no pfctl: not known', sessions.in_table('0'), None)
+    sessions.PFCTL, sessions.PF_TIMEOUT = saved_pf
     sessions.CONFIG = os.path.join(FIX, 'config.xml')
     answer = sessions.collect(now=NOW)
     check('collect() with no configctl: every source the same error, nothing raised',

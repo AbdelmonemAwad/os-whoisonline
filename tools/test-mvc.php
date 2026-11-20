@@ -466,6 +466,15 @@ namespace {
     check('a user name of two lines left empty, an address that is markup left empty, numbers that are strings none',
         [$eve[0]['user'], $eve[0]['address'], $eve[0]['since'], $eve[0]['bytes_in'], $eve[0]['bytes_out']], ['', '', null, 0, 0]);
 
+    /* the captive portal stopped, the clients it let in still passing */
+    $stopped = json_decode($answer, true);
+    $stopped['sources']['portal'] = ['state' => 'stopped', 'zones' => 1, 'count' => 2, 'seconds' => 0.1];
+    Backend::$answers['whoisonline list'] = json_encode($stopped);
+    $out = search('root');
+    check('the captive portal stopped with clients still passing: a state of its own, its count; its logins with Disconnect',
+        [$out['sources'][0], row($out['rows'], 'portal', 1)['can_disconnect']],
+        [['service' => 'portal', 'state' => 'stopped', 'count' => 2, 'zones' => 1], true]);
+
     /* a zone's allowed subnet and allowed MAC address, which the portal keeps as sessions of their own */
     $allowed = json_decode($answer, true);
     $allowed['sessions'][] = ['service' => 'portal', 'where' => '0', 'id' => 'c3VibmV0LWVudHJ5LTAwMQ==', 'user' => '',

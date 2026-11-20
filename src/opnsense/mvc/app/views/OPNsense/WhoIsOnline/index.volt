@@ -135,9 +135,14 @@
             return '';
         }
 
+        /* whether the last reading found the captive portal stopped: its Disconnect then lets nobody log in again */
+        let portal_stopped = false;
+
         /*
          * Four cards, one for each service (settled point 1): how many are connected through it, or that it
-         * is not running, could not be read, or is not shown to this user, who may not open its page.
+         * is not running, could not be read, or is not shown to this user, who may not open its page - and
+         * for the captive portal stopped with clients it let in still passing, amber: Services' stop ends
+         * its web servers and its background process, not its rules.
          */
         function draw(data) {
             const $cards = $('#wo-cards').empty();
@@ -147,11 +152,16 @@
                     return {service: service, state: 'error', why: 'no_answer'};
                 });
             let hidden = 0;
+            portal_stopped = false;
             $.each(sources, function (i, source) {
                 const key = service_text[source.service] || source.service;
                 const icon = service_icon[source.service] || 'fa-users';
                 if (source.state === 'running') {
                     $cards.append(card('ok', icon, key, count(source.count), detail(source)));
+                } else if (source.state === 'stopped') {
+                    portal_stopped = portal_stopped || source.service === 'portal';
+                    $cards.append(card('warn', icon, key, count(source.count),
+                        "{{ lang._('Stopped: the clients it let in still pass, nobody new can log in, and no timeout ends them.') }}"));
                 } else if (source.state === 'not_running') {
                     $cards.append(card('', icon, key, "{{ lang._('not running') }}", why(source)));
                 } else if (source.state === 'hidden') {
@@ -183,6 +193,11 @@
             if (data && data.status === 'disconnected' && data.clients > 1) {
                 return [BootstrapDialog.TYPE_WARNING, "{{ lang._('Disconnected by its certificate\'s common name: OpenVPN ended %s clients of the instance that had it.') }}".replace('%s', count(data.clients))];
             }
+            /* a portal session's address that its zone's table still held after the wait - one it roamed to,
+               while the portal's background process does not run */
+            if (data && data.status === 'disconnected' && data.left > 0) {
+                return [BootstrapDialog.TYPE_WARNING, "{{ lang._('Disconnected, but the zone still lets %s of its addresses through, until the captive portal\'s background process takes them out: at its next round, or when the portal starts again.') }}".replace('%s', count(data.left))];
+            }
             if (data && (data.status === 'disconnected' || data.status === 'gone')) {
                 return null;
             }
@@ -210,7 +225,9 @@
                         const row = cell.getData();
                         BootstrapDialog.confirm({
                             title: "{{ lang._('Disconnect this session') }}",
-                            message: "{{ lang._('The session ends now, by its service\'s own action. The user can log in or connect again.') }}",
+                            message: row.service === 'portal' && portal_stopped ?
+                                "{{ lang._('The session ends now, by the captive portal\'s own action. The captive portal is stopped: nobody can log in again until it starts.') }}" :
+                                "{{ lang._('The session ends now, by its service\'s own action. The user can log in or connect again.') }}",
                             type: BootstrapDialog.TYPE_WARNING,
                             btnOKLabel: "{{ lang._('Disconnect') }}",
                             callback: function (yes) {

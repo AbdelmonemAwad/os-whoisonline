@@ -17,11 +17,15 @@ page runs it, so a session here is the one that page shows, read a moment apart:
 What makes a row, by settled points of phase 0 (exec-new-p0/os-whoisonline-p0.md, the starred choice of
 each):
 
-  - a portal session of a zone that is on, while the portal's service runs. Phase 0's lab found that
-    list_clients fails while no zone has run since the update (the portal's database is migrated by its
-    background process only), and goes on listing the sessions after the service is stopped; so a
-    configuration without a zone that is on is "not running" before the action is asked, and so is a
-    stopped service, its sessions not shown as live;
+  - a portal session of a zone that is on. Phase 0's lab found that list_clients fails while no zone has
+    run since the update (the portal's database is migrated by its background process only), so a
+    configuration without a zone that is on is "not running" before the action is asked. A zone that is
+    off has no portal rules at all (captiveportal.inc, captiveportal_auto_rules()): its interfaces' own
+    rules decide, and its old sessions say nothing of who passes. The service stopped ends the portal's
+    web servers and its background process (rc.d/captiveportal, captiveportal_stop()) and leaves its
+    rules and its zones' pf tables as they were: the clients already let in still pass - no timeout ends
+    them, and nobody new can log in. So a stopped service's sessions whose address its zone's table still
+    holds are rows, under a state of their own, "stopped"; with none, the portal is "not running";
   - an OpenVPN client of a server instance - what os-netreport's "connected now" lists. An instance of
     this firewall's own connecting out to a server, and a peer-to-peer one, which OPNsense's script lists
     among the clients, are no row: they are this firewall's own tunnels, on the OpenVPN page;
@@ -36,12 +40,12 @@ counts them - with what the coprocessor carried added where os-xgs-npu's portal 
 OpenVPN's those of the encrypted link, IPsec's those of the session's security associations,
 WireGuard's the peer's transfer. "in" is what came from the user or peer, "out" what went to it.
 
-A source that does not run is said, never an error: the portal with no zone on, or its service stopped;
-OpenVPN with no server instance running; IPsec with strongSwan not running ("ipsec not active", the line
-OPNsense's script prints, which is not JSON); WireGuard with no instance. An empty answer - [] or {} -
-is a valid one, and says what it says (no session, no instance). Anything else a source answers that is
-not what it should be is that source's error, with the first line of what came back; the other sources
-are read all the same.
+A source that does not run is said, never an error: the portal with no zone on, or its service stopped
+with nobody left passing; OpenVPN with no server instance running; IPsec with strongSwan not running
+("ipsec not active", the line OPNsense's script prints, which is not JSON); WireGuard with no instance.
+An empty answer - [] or {} - is a valid one, and says what it says (no session, no instance). Anything
+else a source answers that is not what it should be is that source's error, with the first line of what
+came back; the other sources are read all the same.
 
 Names are not added here: the page's controller adds them from OPNsense's models, by the keys each
 service's own controller uses, and gives each user only the sources whose pages the user may open
@@ -51,6 +55,7 @@ is always one JSON object, and the exit status 0.
     sessions.py         the answer
 """
 import fcntl
+import ipaddress
 import json
 import os
 import subprocess
@@ -59,9 +64,12 @@ import time
 import xml.etree.ElementTree as ET
 
 CONFIGCTL = '/usr/local/sbin/configctl'
+PFCTL = '/sbin/pfctl'
 CONFIG = '/conf/config.xml'
 XGS = '/usr/local/opnsense/scripts/xgs'      # os-xgs-npu's scripts: there when it is installed
+TABLE = '__captiveportal_zone_%s'            # the portal's pf table of a zone (lib/pf.py)
 TIMEOUT = 30            # seconds one of OPNsense's actions may take; each took 0.09-0.15 s in phase 0's lab
+PF_TIMEOUT = 5          # seconds pfctl may take to show a zone's table
 WG_ONLINE = 300         # a peer is online for 300 s after its last handshake (Wireguard/Api/ServiceController.php)
 TEXT_MAX = 120          # of an answer that is not what it should be, this much of its first line is shown
 ORDER = ('portal', 'openvpn', 'ipsec', 'wireguard')
@@ -160,6 +168,43 @@ def zones_on(conf):
     return out
 
 
+def network(value):
+    """An address or a network as one form - an address as its /32 or /128 - or None for neither."""
+    try:
+        return str(ipaddress.ip_network(str(value).strip(), strict=False))
+    except ValueError:
+        return None
+
+
+def in_table(zone):
+    """What the zone's pf table holds now, each entry as network() writes it; an empty set where pf has no
+    such table; None where pf could not be asked, or failed."""
+    try:
+        done = subprocess.run([PFCTL, '-t', TABLE % zone, '-T', 'show'], capture_output=True, text=True,
+                              errors='replace', timeout=PF_TIMEOUT)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if done.returncode != 0:
+        # pfctl's words for a table it does not have (pf_strerror(ESRCH)): it holds nobody
+        return set() if 'Table does not exist' in (done.stderr or '') else None
+    return {n for n in (network(line) for line in (done.stdout or '').splitlines() if line.strip()) if n}
+
+
+def passing(rows):
+    """Of a stopped portal's sessions, those an address of which their zone's pf table still holds - who
+    still passes, since the stop leaves the portal's rules and tables as they were. Where pf cannot be
+    asked, a session is kept: it may pass."""
+    tables, out = {}, []
+    for row in rows:
+        zone = row['where']
+        if zone not in tables:
+            tables[zone] = in_table(zone) if zone.isdigit() else set()
+        held = tables[zone]
+        if held is None or any(network(a) in held for a in row['addresses']):
+            out.append(row)
+    return out
+
+
 # --- the sources ---------------------------------------------------------------------------------------------
 
 def portal(conf, now):
@@ -170,23 +215,25 @@ def portal(conf, now):
     if said is None:
         return error(why), []
     # pluginctl's words: "captiveportal is running as pid N." or "captiveportal is not running."
-    if 'is not running' in said:
-        return {'state': 'not_running', 'why': 'stopped'}, []
-    if 'is running' not in said:
+    stopped = 'is not running' in said
+    if not stopped and 'is running' not in said:
         return error('status', said), []
+    halted = {'state': 'not_running', 'why': 'stopped'}
     said, why = configctl('captiveportal', 'list_clients', '')
     if said is None:
-        return error(why), []
+        return (halted if stopped else error(why)), []
     data = parse(said)
     if not isinstance(data, list):
-        return error('unreadable', said), []
+        # stopped and its sessions not to be read - the database phase 0 found unmigrated, say, which
+        # means the portal has not run since the update, so nobody was let in by it since
+        return (halted if stopped else error('unreadable', said)), []
     rows = []
     for client in data:
         if not isinstance(client, dict):
             continue
         zoneid = text(client.get('zoneid'))
         if zones is not None and zoneid not in zones:
-            continue        # a zone turned off lets nobody through it
+            continue        # a zone that is off has no portal rules: its old sessions say nothing
         address = text(client.get('ipAddress'))
         addresses = [text(a) for a in client.get('ipAddresses') or [] if text(a)]
         if address and address not in addresses:
@@ -206,6 +253,11 @@ def portal(conf, now):
             'bytes_in': num(client.get('bytes_in')),
             'bytes_out': num(client.get('bytes_out')),
         })
+    if stopped:
+        rows = passing(rows)
+        if not rows:
+            return halted, []
+        return {'state': 'stopped', 'zones': len(zones) if zones is not None else None}, rows
     return {'state': 'running', 'zones': len(zones) if zones is not None else None}, rows
 
 
