@@ -67,6 +67,9 @@ CONFIGCTL = '/usr/local/sbin/configctl'
 PFCTL = '/sbin/pfctl'
 CONFIG = '/conf/config.xml'
 XGS = '/usr/local/opnsense/scripts/xgs'      # os-xgs-npu's scripts: there when it is installed
+# what the Disconnect's hardware step loads (disconnect.py): the page says it is there by this file itself,
+# not by its folder, which a removal can leave behind with Python's caches in it
+HWDROP = os.path.join(XGS, 'hwdrop.py')
 TABLE = '__captiveportal_zone_%s'            # the portal's pf table of a zone (lib/pf.py)
 TIMEOUT = 30            # seconds one of OPNsense's actions may take; each took 0.09-0.15 s in phase 0's lab
 PF_TIMEOUT = 5          # seconds pfctl may take to show a zone's table
@@ -261,6 +264,22 @@ def portal(conf, now):
     return {'state': 'running', 'zones': len(zones) if zones is not None else None}, rows
 
 
+def server_ids(conf):
+    """The ids config.xml gives this firewall's OpenVPN server instances - an instance's uuid whose role
+    is server, the model's default, and a legacy server's vpnid - or None when it could not be read."""
+    if conf is None:
+        return None
+    out = set()
+    for inst in conf.findall('./OPNsense/OpenVPN/Instances/Instance'):
+        if (inst.findtext('role') or '').strip() in ('', 'server') and inst.get('uuid'):
+            out.add(inst.get('uuid'))
+    for server in conf.findall('./openvpn/openvpn-server'):
+        vpnid = (server.findtext('vpnid') or '').strip()
+        if vpnid:
+            out.add(vpnid)
+    return out
+
+
 def openvpn(conf, now):
     said, why = configctl('openvpn', 'connections', 'client,server')
     if said is None:
@@ -273,11 +292,16 @@ def openvpn(conf, now):
     if not servers:
         # {}: no instance's socket at all; only a client's: none of this firewall's servers runs
         return {'state': 'not_running', 'why': 'no_instance' if not data else 'no_server'}, []
+    known = server_ids(conf)
     rows, answered, failed = [], 0, 0
     for iid in sorted(servers):
         inst = servers[iid]
         if not isinstance(inst, dict) or inst.get('status') == 'failed':
-            failed += 1     # its socket did not answer
+            # Its socket did not answer. ovpn_status.py tells an instance's role by its answer, so it files
+            # every instance whose socket fails under "server": one that config.xml does not give as a
+            # server is a client instance of this firewall's own, not a server failing.
+            if known is None or text(iid) in known:
+                failed += 1
             continue
         answered += 1
         for client in inst.get('client_list') or []:
@@ -301,7 +325,7 @@ def openvpn(conf, now):
                 'bytes_out': num(client.get('bytes_sent')),
             })
     if not answered:
-        return error('failed'), []
+        return (error('failed') if failed else {'state': 'not_running', 'why': 'no_server'}), []
     return {'state': 'running', 'servers': answered, 'failed': failed}, rows
 
 
@@ -384,7 +408,7 @@ SOURCES = (('portal', portal), ('openvpn', openvpn), ('ipsec', ipsec), ('wiregua
 def collect(now=None):
     now = int(time.time()) if now is None else now
     conf = read_config(CONFIG)
-    answer = {'time': now, 'xgs': os.path.isdir(XGS), 'sources': {}, 'sessions': []}
+    answer = {'time': now, 'xgs': os.path.isfile(HWDROP), 'sources': {}, 'sessions': []}
     for name, read in SOURCES:
         started = time.monotonic()
         try:

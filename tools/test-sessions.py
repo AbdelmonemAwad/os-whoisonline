@@ -303,6 +303,35 @@ check('a traceback: OpenVPN\'s error, its first line', without(box.collect()['so
       {'state': 'error', 'why': 'unreadable', 'text': 'Traceback (most recent call last):', 'count': 0})
 box = Box(but(('openvpn', 'connections', 'client,server'), '[]'))
 check('a list where an object should be: unreadable', box.collect()['sources']['openvpn']['why'], 'unreadable')
+CLIENT = '7b9e2d14-6a3c-4f8e-b1d0-5c4b3a2f1e0d'
+silent = {'status': 'failed', 'socket': '/var/etc/openvpn/instance-%s.sock' % CLIENT}
+box = Box(but(('openvpn', 'connections', 'client,server'), json.dumps({'server': {CLIENT: silent}})))
+check('a client instance\'s socket failing, which ovpn_status.py files under server (it tells a role by the answer): '
+      'no server failing - by config.xml it is a client - so no server runs',
+      without(box.collect()['sources']['openvpn'], 'seconds'), {'state': 'not_running', 'why': 'no_server', 'count': 0})
+both = json.loads(fixture('openvpn-connections.json'))
+both['server'][CLIENT] = silent
+box = Box(but(('openvpn', 'connections', 'client,server'), json.dumps(both)))
+check('beside the recorded servers: the legacy server not answering counted, the client instance not',
+      [box.collect()['sources']['openvpn'][k] for k in ('state', 'servers', 'failed')], ['running', 1, 1])
+box = Box(but(('openvpn', 'connections', 'client,server'), json.dumps({'server': {CLIENT: silent}})),
+          config=os.path.join(FIX, 'no-such-config.xml'))
+check('the same with config.xml not to be read: every socket that fails counted, as nothing tells a client',
+      without(box.collect()['sources']['openvpn'], 'seconds'), {'state': 'error', 'why': 'failed', 'count': 0})
+
+# os-xgs-npu: told by the hwdrop.py the Disconnect loads, not by its folder, which a removal can leave behind
+xgs_tmp = tempfile.mkdtemp()
+saved_hwdrop = sessions.HWDROP
+try:
+    os.makedirs(os.path.join(xgs_tmp, 'xgs', '__pycache__'))
+    sessions.HWDROP = os.path.join(xgs_tmp, 'xgs', 'hwdrop.py')
+    check('os-xgs-npu\'s folder left with Python\'s caches in it, no hwdrop.py: not said to be installed', Box().collect()['xgs'],
+          False)
+    open(sessions.HWDROP, 'w').close()
+    check('its hwdrop.py there: said', Box().collect()['xgs'], True)
+finally:
+    sessions.HWDROP = saved_hwdrop
+    shutil.rmtree(xgs_tmp)
 
 # --- IPsec -----------------------------------------------------------------------------------------------
 

@@ -366,7 +366,8 @@ def portal(zone, session):
         notes.append(message)
         say('Who Is Online: ' + message)
 
-    dropped = drop_in_hardware(addresses, HWDROP, note) if os.path.isdir(XGS) and addresses else None
+    # os-xgs-npu by its hwdrop.py itself, as the page tells it: a folder left behind is no os-xgs-npu
+    dropped = drop_in_hardware(addresses, HWDROP, note) if os.path.isfile(HWDROP) and addresses else None
     answer = parse(configctl('captiveportal', 'disconnect', session, 'Admin-Reset'))
     # The portal's answer for a session it no longer has: its terminateCause stays UNKNOWN (disconnect.py).
     if not isinstance(answer, dict) or answer.get('terminateCause') == 'UNKNOWN':
