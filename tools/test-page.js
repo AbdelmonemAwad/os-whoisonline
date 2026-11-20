@@ -271,15 +271,15 @@ const BootstrapDialog = {
     }
 };
 
-function ajaxCall(url, data, callback) {
+let ajaxCall = function (url, data, callback) {
     asked.push(['POST', url, data]);
     callback(answers[url]);
-}
+};
 
 /* --- the page, run ----------------------------------------------------------------------------------- */
 
 new Function('$', 'document', 'window', 'history', 'BootstrapDialog', 'ajaxCall', script)(
-    $, document, window, history, BootstrapDialog, ajaxCall);
+    $, document, window, history, BootstrapDialog, (url, data, callback) => ajaxCall(url, data, callback));
 check('the script waits for the document', typeof ready, 'function');
 ready();
 
@@ -410,10 +410,23 @@ check('Disconnect: the service, the instance and the id as they are, sent', aske
     ['POST', '/api/whoisonline/sessions/disconnect', {service: 'openvpn', where: 'f4c2b6a0-3d1e-4c5b-9a8f-0e1d2c3b4a59',
         id: '203.0.113.7:51234'}]);
 check('Disconnect done: no alert, the grid and the cards read again', [alerts.length, element('grid-sessions').reloads], [0, reloads + 1]);
+check('Disconnect: the spinner beside Refresh while it runs, gone after', element('wo-progress').classes, []);
+let spinning = null;
+answers['/api/whoisonline/sessions/disconnect'] = {status: 'disconnected'};
+const realCall = ajaxCall;
+ajaxCall = function (url, data, callback) {
+    spinning = element('wo-progress').classes.slice();
+    realCall(url, data, callback);
+};
+disconnect.method({}, {getData: () => dave});
+dialogs[dialogs.length - 1].callback(true);
+ajaxCall = realCall;
+check('Disconnect: the spinner shown while the call is out', spinning, ['fa', 'fa-spinner', 'fa-pulse']);
+asked.length = 0;
 asked.length = 0;
 disconnect.method({}, {getData: () => ({service: 'portal', where: '0', id: 'l+s0/4l3klp1CfiOVdeXuA==', can_disconnect: true})});
 answers['/api/whoisonline/sessions/disconnect'] = {status: 'gone'};
-dialogs[1].callback(true);
+dialogs[dialogs.length - 1].callback(true);
 check('a portal session\'s id sent as it is, its zone; one gone in between: no alert', [asked[0][2], alerts.length],
     [{service: 'portal', where: '0', id: 'l+s0/4l3klp1CfiOVdeXuA=='}, 0]);
 for (const answer of [{status: 'refused'}, {status: 'failed'}, undefined]) {

@@ -194,8 +194,12 @@
                                 if (!yes) {
                                     return;
                                 }
+                                /* a portal session's waits for the portal to let its addresses go: a few
+                                   seconds, the spinner beside Refresh says it is under way */
+                                $('#wo-progress').addClass('fa fa-spinner fa-pulse');
                                 ajaxCall('/api/whoisonline/sessions/disconnect',
                                     {'service': row.service, 'where': plain(row.where), 'id': plain(row.id)}, function (data) {
+                                        $('#wo-progress').removeClass('fa fa-spinner fa-pulse');
                                         if (!data || (data.status !== 'disconnected' && data.status !== 'gone')) {
                                             BootstrapDialog.alert({
                                                 type: BootstrapDialog.TYPE_DANGER,
@@ -280,6 +284,7 @@
 <div class="xgs-cards xgs-top" id="wo-cards"></div>
 <div class="text-muted clearfix" style="padding: 0 0 10px;">
     <button id="refreshAct" class="btn btn-default btn-xs pull-right" type="button" title="{{ lang._('Refresh') }}"><i class="fa fa-fw fa-refresh"></i></button>
+    <i id="wo-progress" class="pull-right" style="margin-inline-end: 6px;"></i>
     <span>{{ lang._('Read from each service as its own page reads it, when this page opens and at Refresh; nothing is kept.') }}</span>
     <span id="wo-xgs" style="display: none;">{{ lang._('os-xgs-npu is installed: Disconnect drops a portal session\'s connections on the coprocessor first, and hands them back once the portal has let the session go.') }}</span>
     <span id="wo-alone" style="display: none;">{{ lang._('Without os-xgs-npu, Disconnect is the portal\'s and OpenVPN\'s own.') }}</span>
