@@ -123,6 +123,7 @@ class Sessions
         foreach ($rows as $i => &$row) {
             $row['order'] = $i;
         }
+        unset($row);
         return [
             'sources' => $sources,
             'rows' => $rows,
