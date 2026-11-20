@@ -53,7 +53,8 @@ host, pf has no state for it and the zone no longer lets the address through, so
 as a new connection's, and the portal's own rules turn it away. The reason for the drop has ended there:
 nothing is left dropped on the coprocessor for an address the zone may let through again. An address
 still in the table at the end is not handed back, nor any where pf did not answer the last look, and the
-answer and the log name them.
+answer and the log name them. A drop left at its deadline is waited for first, SETTLE seconds at most -
+the process has nothing else to do - so that the hand-back is not given up beside it.
 
 No other pf state is killed here: the portal's own action kills its address's, as its page's disconnect
 does. OpenVPN's clients are not put in hardware - by os-xgs-npu's source a tunnel's interface is no way
@@ -79,6 +80,7 @@ HWDROP = os.path.join(XGS, 'hwdrop.py')
 TIMEOUT = 30            # seconds one of OPNsense's actions may take
 PF_TIMEOUT = 5          # seconds pfctl may take to show the zone's table
 HW_DEADLINE = 5         # seconds a hardware step may take; then the disconnect goes on without it
+SETTLE = 10             # seconds a step left at its deadline is waited for before the hand-back
 WAIT = 15               # seconds the portal has to take the session's addresses out of the zone's table
 STEP = 1                # seconds between two looks at the table
 UNKNOWN = 'unknown'     # how many a hardware step dropped or handed back, when it was left or failed
@@ -140,7 +142,13 @@ def printable(value):
 def hwdrop(path, note):
     """os-xgs-npu's hwdrop module, loaded from its installed place (path) and not copied; None when it is
     not there or does not load. hwdrop puts its own folder first on the module search path to import its
-    flows.py; the path is put back as it was once it has loaded."""
+    flows.py; the path is put back as it was once it has loaded.
+
+    hwdrop waits up to its LOCK_WAIT, 30 s, for the flow table's lock where the table holds more than its
+    first page and another reader pages it (the Flows page, lists_cut.py, another plugin's cut), reading
+    that module global when it waits. On this load of its own the wait is HW_DEADLINE at most: a step
+    left at its deadline then ends soon after it - a page it never got to read it would not have gone
+    through anyway, past its deadline - and does not keep the hand-back waiting."""
     if not path or not os.path.isfile(path):
         return None
     saved = list(sys.path)
@@ -148,6 +156,9 @@ def hwdrop(path, note):
         spec = importlib.util.spec_from_file_location('xgs_hwdrop', path)
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
+        wait = getattr(module, 'LOCK_WAIT', None)
+        if isinstance(wait, (int, float)) and wait > HW_DEADLINE:
+            module.LOCK_WAIT = HW_DEADLINE
         return module
     except Exception as exc:
         note('os-xgs-npu\'s hwdrop.py could not be loaded, nothing done in hardware: %s' % exc)
@@ -220,6 +231,16 @@ def within(seconds, what, *args):
     return done.get('value')
 
 
+def settle(seconds):
+    """The hardware steps left at their deadline waited for, `seconds` at most altogether, before the
+    hand-back: it starts beside none of them (HardwareBusy), and a disconnect has nothing else to do by
+    then. A drop that is ended first leaves no verdict written behind the hand-back's back."""
+    until = time.monotonic() + seconds
+    for worker in list(_left):
+        worker.join(max(0.0, until - time.monotonic()))
+    _left[:] = [t for t in _left if t.is_alive()]
+
+
 def ends(addresses):
     """The addresses as hwdrop writes a connection's ends - str(ipaddress.ip_address(...)), IPv6 in its
     short form - and none that is not an address."""
@@ -272,6 +293,7 @@ def release_in_hardware(addresses, path, note):
     then = ('the connections of %s that the coprocessor dropped and this did not hand back stay dropped there '
             'until os-xgs-npu takes the session\'s out of hardware or their senders stop - XGS: Offloaded '
             'Flows\' Return to host frees them' % named(sorted(match)))
+    settle(SETTLE)
     try:
         return int(within(HW_DEADLINE, lambda stop: hw.release_addresses(Until(match, stop))) or 0)
     except HardwareBusy:

@@ -85,6 +85,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import flows  # noqa: E402 - as the real one imports its flows.py
 
+LOCK_WAIT = 30          # as the real one: how long it waits for the flow table's lock, read when it waits
+
 def mode():
     with open(os.path.join(HERE, 'mode.json')) as handle:
         return json.load(handle)
@@ -95,6 +97,10 @@ def said(line):
 
 def walk(what, contains):
     m = mode()
+    if m.get(what) == 'locked':
+        # another reader holds the lock past its wait: the first page alone, as the real one does then
+        said('%s waited %s' % (what, LOCK_WAIT))
+        time.sleep(LOCK_WAIT)
     if m.get(what) == 'raise':
         said(what + ' raised')
         raise OSError('the driver refused')
@@ -321,7 +327,7 @@ class Box:
         dc.configctl = self.configctl
         dc.in_table = self.in_table
         dc.say = self.say
-        dc.WAIT, dc.STEP, dc.HW_DEADLINE = 2, 0.1, 1
+        dc.WAIT, dc.STEP, dc.HW_DEADLINE, dc.SETTLE = 2, 0.1, 1, 3
         self.logged = []
 
     def mode(self, m):
@@ -473,16 +479,36 @@ try:
 
     box = Box(tmp)
     box.disconnected[ALICE] = json.dumps({'zoneid': 0, 'terminateCause': 'Admin-Reset'})
-    box.mode({'drop': 'stuck', 'stuck': 2.5})
+    box.mode({'drop': 'stuck', 'stuck': 2})
     started = time.monotonic()
     status, out = run('portal', '0', ALICE)
     took = time.monotonic() - started
-    check('hwdrop stuck in its driver: left at 1 s; the hand-back not started beside it, said; done in time',
-          (out['status'], out['dropped'], out['released'], took < 2.5,
+    check('hwdrop stuck in its driver past its deadline (1 s) and ending within the wait for it (3 s): the disconnect '
+          'done, the drop\'s count not known, the hand-back made after it, a count',
+          (out['status'], out['dropped'], out['released'], 1.8 < took < 3.5,
+           [e for e in box.events() if e.startswith(('drop', 'release'))]),
+          ('disconnected', 'unknown', 2, True, ['drop stuck', 'drop unstuck', 'release 1,2']))
+    box = Box(tmp)
+    box.disconnected[ALICE] = json.dumps({'zoneid': 0, 'terminateCause': 'Admin-Reset'})
+    box.mode({'drop': 'stuck', 'stuck': 5.5})
+    started = time.monotonic()
+    status, out = run('portal', '0', ALICE)
+    took = time.monotonic() - started
+    check('hwdrop stuck past the wait for it as well: the hand-back not started beside it, said; done in time',
+          (out['status'], out['dropped'], out['released'], took < 5,
            any('a step left at its deadline still runs' in m for m in out['notes'])),
           ('disconnected', 'unknown', 'unknown', True, True))
     wait_out()
     check('the stuck step ends by itself after', box.events()[-1], 'drop unstuck')
+    box = Box(tmp)
+    box.disconnected[ALICE] = json.dumps({'zoneid': 0, 'terminateCause': 'Admin-Reset'})
+    box.mode({'drop': 'locked'})
+    started = time.monotonic()
+    status, out = run('portal', '0', ALICE)
+    took = time.monotonic() - started
+    check('the flow table\'s lock held by another reader: on the plugin\'s own load, hwdrop waits for it no longer than '
+          'a step may take (1 s here, not its 30), then the hand-back follows, a count',
+          (out['released'], took < 4, box.events()[1]), (2, True, 'drop waited 1'))
 
     box = Box(tmp)
     box.disconnected[ALICE] = json.dumps({'zoneid': 0, 'terminateCause': 'Admin-Reset'})
