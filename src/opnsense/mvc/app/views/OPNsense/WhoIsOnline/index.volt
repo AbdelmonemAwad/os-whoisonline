@@ -1,0 +1,326 @@
+{#
+ # SPDX-License-Identifier: BSD-2-Clause
+ # Copyright (c) 2026 Abdelmonem Awad <eg2@live.com>
+ #
+ # Reporting: Who Is Online (XGS: Who Is Online when os-xgs-npu is installed) - who is connected now
+ # through the captive portal, OpenVPN, IPsec and WireGuard, in one grid, each service only for a user
+ # who may open its own page; a Disconnect for a portal session and an OpenVPN client.
+ #}
+
+<style>
+    /* KIT-CSS-BEGIN */
+    .xgs-cards { display: flex; flex-wrap: wrap; gap: 12px; padding: 15px; }
+    .xgs-cards.xgs-top { padding: 0 0 15px; }
+    .xgs-card { flex: 1 1 200px; min-width: 190px; border: 1px solid rgba(128, 128, 128, 0.25);
+                border-inline-start: 4px solid #9e9e9e; border-radius: 3px; padding: 10px 14px;
+                background-color: rgba(128, 128, 128, 0.04); }
+    .xgs-card.ok { border-inline-start-color: #5cb85c; }
+    .xgs-card.warn { border-inline-start-color: #f0ad4e; }
+    .xgs-card.bad { border-inline-start-color: #d9534f; }
+    .xgs-card .k { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; opacity: 0.6; }
+    .xgs-card .v { font-size: 19px; font-weight: 600; line-height: 1.3; margin: 2px 0; }
+    .xgs-card .s { font-size: 12px; opacity: 0.7; }
+    .xgs-card .fa { opacity: 0.35; float: inline-end; font-size: 18px; margin-top: 2px; }
+    .xgs-head { padding-top: 5px; padding-bottom: 5px; font-size: 16px; }
+    /* KIT-CSS-END */
+    /* A grid whose columns fill the width shows a one-pixel sideways bar when no vertical one takes
+       the difference; wide screens never need to scroll it sideways. */
+    @media (min-width: 768px) {
+        #grid-sessions .tabulator-tableholder { overflow-x: hidden; }
+    }
+    .wo-note { padding: 0 15px 10px; }
+</style>
+
+<script>
+    $(document).ready(function () {
+        /* KIT-JS-BEGIN */
+        /* A string as OPNsense's API and Volt's lang._() hand it over - escaped - made plain for .text(). */
+        function plain(value) {
+            return $('<textarea/>').html(value === null || value === undefined ? '' : String(value)).text();
+        }
+
+        /* One card: cls '' (grey, no judgement), 'ok', 'warn' or 'bad'; icon a Font Awesome name. */
+        function card(cls, icon, key, value, sub) {
+            return $('<div class="xgs-card"/>').addClass(cls)
+                .append($('<i class="fa"/>').addClass(icon))
+                .append($('<div class="k"/>').text(plain(key)))
+                .append($('<div class="v"/>').text(plain(value)))
+                .append($('<div class="s"/>').text(plain(sub || ' ')));
+        }
+
+        /* Until the first reading: the same cards, their keys, and an ellipsis for every value. */
+        function cards_wait(target, keys) {
+            $(target).empty();
+            $.each(keys, function (i, key) {
+                $(target).append(card('', 'fa-ellipsis-h', key, '…', ''));
+            });
+        }
+
+        /* The selected tab kept in the address, as on OPNsense's own tabbed pages. */
+        function keep_tab() {
+            if (window.location.hash !== '') {
+                $('a[href="' + window.location.hash + '"]').tab('show');
+            }
+            $('.nav-tabs a').on('shown.bs.tab', function (e) {
+                history.pushState(null, null, e.target.hash);
+            });
+        }
+        /* KIT-JS-END */
+
+        const service_text = {
+            'portal': "{{ lang._('Captive Portal') }}",
+            'openvpn': "{{ lang._('OpenVPN') }}",
+            'ipsec': "{{ lang._('IPsec') }}",
+            'wireguard': "{{ lang._('WireGuard') }}"
+        };
+        const service_icon = {'portal': 'fa-paper-plane-o', 'openvpn': 'fa-lock', 'ipsec': 'fa-lock', 'wireguard': 'fa-lock'};
+        /* why a service is not running, or could not be read, as the collector names it; a service's own
+           sentence first, then the common one */
+        const why_text = {
+            'no_zone': "{{ lang._('No zone is on.') }}",
+            'stopped': "{{ lang._('The service is stopped.') }}",
+            'no_instance': "{{ lang._('No instance runs.') }}",
+            'no_server': "{{ lang._('No server instance runs.') }}",
+            'not_active': "{{ lang._('strongSwan is not running.') }}",
+            'timeout': "{{ lang._('It did not answer in time.') }}",
+            'no_configctl': "{{ lang._('configd could not be asked.') }}",
+            'status': "{{ lang._('Its status could not be read.') }}",
+            'unreadable': "{{ lang._('Its answer could not be read.') }}",
+            'failed': "{{ lang._('It could not be read.') }}",
+            'no_answer': "{{ lang._('The reading of the services failed.') }}",
+            'openvpn:failed': "{{ lang._('No server instance answered.') }}",
+            'wireguard:failed': "{{ lang._('WireGuard could not list its instances.') }}"
+        };
+
+        function count(n) {
+            return n === null || n === undefined || n === '' ? '-' : Number(n).toLocaleString();
+        }
+
+        function when(ts) {
+            return ts ? new Date(ts * 1000).toLocaleString() : '-';
+        }
+
+        /* bytes in decimal units, as OPNsense's own status pages print them */
+        function bytes(n) {
+            n = Number(n || 0);
+            const units = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'];
+            let i = 0;
+            while (n >= 1000 && i < units.length - 1) {
+                n /= 1000;
+                i++;
+            }
+            return (i === 0 ? String(n) : n.toLocaleString(undefined, {maximumFractionDigits: 1})) + ' ' + units[i];
+        }
+
+        /* A card's sub-line, as card() takes it: escaped, the way lang._() and the API hand text over. */
+        function why(source) {
+            const said = why_text[source.service + ':' + source.why] || why_text[source.why] || '';
+            return [said, source.text || ''].filter(Boolean).join(' ');
+        }
+
+        /* what a running service has, under its count - OPNsense's own words for them where it has them */
+        function detail(source) {
+            switch (source.service) {
+                case 'portal':
+                    return "{{ lang._('Zones on: %s') }}".replace('%s', count(source.zones));
+                case 'openvpn':
+                    return "{{ lang._('Servers') }}" + ': ' + count(source.servers) +
+                        (source.failed ? ' · ' + "{{ lang._('not answering: %s') }}".replace('%s', count(source.failed)) : '');
+                case 'ipsec':
+                    return "{{ lang._('Connections') }}" + ': ' + count(source.connections);
+                case 'wireguard':
+                    return "{{ lang._('Instances') }}" + ': ' + count(source.instances) + ' · ' +
+                        "{{ lang._('Peers') }}" + ': ' + count(source.peers);
+            }
+            return '';
+        }
+
+        /*
+         * Four cards, one for each service (settled point 1): how many are connected through it, or that it
+         * is not running, could not be read, or is not shown to this user, who may not open its page.
+         */
+        function draw(data) {
+            const $cards = $('#wo-cards').empty();
+            /* no answer the page can read: each service's card says so */
+            const sources = data && Array.isArray(data.sources) ? data.sources :
+                $.map(['portal', 'openvpn', 'ipsec', 'wireguard'], function (service) {
+                    return {service: service, state: 'error', why: 'no_answer'};
+                });
+            let hidden = 0;
+            $.each(sources, function (i, source) {
+                const key = service_text[source.service] || source.service;
+                const icon = service_icon[source.service] || 'fa-users';
+                if (source.state === 'running') {
+                    $cards.append(card('ok', icon, key, count(source.count), detail(source)));
+                } else if (source.state === 'not_running') {
+                    $cards.append(card('', icon, key, "{{ lang._('not running') }}", why(source)));
+                } else if (source.state === 'hidden') {
+                    hidden++;
+                    $cards.append(card('', icon, key, '-', "{{ lang._('Not shown: you may not open its page.') }}"));
+                } else {
+                    $cards.append(card('bad', icon, key, "{{ lang._('error') }}", why(source)));
+                }
+            });
+            $('#wo-none').toggle(sources.length > 0 && hidden === sources.length);
+            $('#wo-xgs').toggle(!!(data && data.xgs));
+            $('#wo-alone').toggle(!!data && !data.xgs);
+        }
+
+        function user(row) {
+            if (row.user) {
+                return $('<span/>').text(plain(row.user)).html();
+            }
+            if (row.kind === 'address' || row.kind === 'mac') {
+                const said = row.kind === 'address' ? "{{ lang._('allowed address') }}" : "{{ lang._('allowed MAC address') }}";
+                return '<span class="text-muted">' + $('<span/>').text(plain(said)).html() + '</span>';
+            }
+            return '-';
+        }
+
+        /* The rows are built by the API controller, each field checked for its form there; what is text
+           goes through .text() here all the same. */
+        $('#grid-sessions').UIBootgrid({
+            search: '/api/whoisonline/sessions/search',
+            commands: {
+                disconnect: {
+                    method: function (event, cell) {
+                        const row = cell.getData();
+                        BootstrapDialog.confirm({
+                            title: "{{ lang._('Disconnect this session') }}",
+                            message: "{{ lang._('The session ends now, by its service\'s own action. The user can log in or connect again.') }}",
+                            type: BootstrapDialog.TYPE_WARNING,
+                            btnOKLabel: "{{ lang._('Disconnect') }}",
+                            callback: function (yes) {
+                                if (!yes) {
+                                    return;
+                                }
+                                ajaxCall('/api/whoisonline/sessions/disconnect',
+                                    {'service': row.service, 'where': plain(row.where), 'id': plain(row.id)}, function (data) {
+                                        if (!data || (data.status !== 'disconnected' && data.status !== 'gone')) {
+                                            BootstrapDialog.alert({
+                                                type: BootstrapDialog.TYPE_DANGER,
+                                                title: "{{ lang._('Disconnect') }}",
+                                                message: "{{ lang._('It could not be disconnected.') }}"
+                                            });
+                                        }
+                                        $('#grid-sessions').bootgrid('reload');
+                                    });
+                            }
+                        });
+                    },
+                    classname: 'fa fa-fw fa-times',
+                    title: "{{ lang._('Disconnect') }}",
+                    sequence: 10,
+                    filter: function (cell) {
+                        return !!cell.getData().can_disconnect;
+                    }
+                }
+            },
+            options: {
+                selection: false,
+                requestHandler: function (request) {
+                    const wanted = $('#service_filter').val();
+                    if (wanted && wanted.length > 0) {
+                        request['service'] = wanted;
+                    }
+                    return request;
+                },
+                responseHandler: function (response) {
+                    draw(response);
+                    return response;
+                },
+                formatters: {
+                    service: function (column, row) {
+                        return $('<span/>').text(plain(service_text[row.service] || row.service)).html();
+                    },
+                    text: function (column, row) {
+                        const value = row[column.id];
+                        return value ? $('<span/>').text(plain(value)).html() : '-';
+                    },
+                    user: function (column, row) {
+                        return user(row);
+                    },
+                    since: function (column, row) {
+                        if (row.since) {
+                            return $('<span/>').text(when(row.since)).html();
+                        }
+                        if (row.handshake) {
+                            return '<span class="text-muted">' + $('<span/>').text(
+                                plain("{{ lang._('last handshake %s') }}").replace('%s', when(row.handshake))).html() + '</span>';
+                        }
+                        return '-';
+                    },
+                    bytes: function (column, row) {
+                        return $('<span/>').text(bytes(row[column.id])).html();
+                    },
+                    page: function (column, row) {
+                        if (!row.link) {
+                            return '-';
+                        }
+                        return $('<a/>').attr('href', plain(row.link)).append($('<i class="fa fa-fw fa-external-link"/>'))
+                            .append($('<span/>').text(' ' + plain("{{ lang._('Open') }}"))).prop('outerHTML');
+                    }
+                }
+            }
+        });
+
+        $('#service_filter').change(function () {
+            $('#grid-sessions').bootgrid('reload');
+        });
+        $('#service_filter_container').detach().insertAfter('#grid-sessions-header .search');
+
+        $('#refreshAct').click(function () {
+            $('#grid-sessions').bootgrid('reload');
+        });
+
+        cards_wait('#wo-cards', [service_text.portal, service_text.openvpn, service_text.ipsec, service_text.wireguard]);
+    });
+</script>
+
+<div class="xgs-cards xgs-top" id="wo-cards"></div>
+<div class="text-muted clearfix" style="padding: 0 0 10px;">
+    <button id="refreshAct" class="btn btn-default btn-xs pull-right" type="button" title="{{ lang._('Refresh') }}"><i class="fa fa-fw fa-refresh"></i></button>
+    <span>{{ lang._('Read from each service as its own page reads it, when this page opens and at Refresh; nothing is kept.') }}</span>
+    <span id="wo-xgs" style="display: none;">{{ lang._('os-xgs-npu is installed: Disconnect drops a portal session\'s connections on the coprocessor first, and hands them back once the portal has let the session go.') }}</span>
+    <span id="wo-alone" style="display: none;">{{ lang._('Without os-xgs-npu, Disconnect is the portal\'s and OpenVPN\'s own.') }}</span>
+    <div id="wo-none" class="text-warning" style="display: none;">{{ lang._('You may not open the page of any of these services, so none of their sessions is shown.') }}</div>
+</div>
+
+<div class="hidden">
+    <div id="service_filter_container" class="btn-group">
+        <select id="service_filter" data-title="{{ lang._('Service') }}" class="selectpicker" multiple="multiple" data-width="200px">
+            <option value="portal">{{ lang._('Captive Portal') }}</option>
+            <option value="openvpn">{{ lang._('OpenVPN') }}</option>
+            <option value="ipsec">{{ lang._('IPsec') }}</option>
+            <option value="wireguard">{{ lang._('WireGuard') }}</option>
+        </select>
+    </div>
+</div>
+
+<div class="content-box">
+    <table id="grid-sessions" class="table table-condensed table-hover table-striped table-responsive">
+        <thead>
+            <tr>
+                <th data-column-id="key" data-type="string" data-identifier="true" data-visible="false">{{ lang._('ID') }}</th>
+                <th data-column-id="service" data-formatter="service" data-type="string" data-width="9em">{{ lang._('Service') }}</th>
+                <th data-column-id="where_name" data-formatter="text" data-type="string">{{ lang._('Through') }}</th>
+                <th data-column-id="user" data-formatter="user" data-type="string">{{ lang._('User') }}</th>
+                <th data-column-id="address" data-formatter="text" data-type="string">{{ lang._('Address') }}</th>
+                <th data-column-id="since" data-formatter="since" data-type="numeric">{{ lang._('Since') }}</th>
+                <th data-column-id="bytes_in" data-formatter="bytes" data-type="numeric" data-width="7em">{{ lang._('In') }}</th>
+                <th data-column-id="bytes_out" data-formatter="bytes" data-type="numeric" data-width="7em">{{ lang._('Out') }}</th>
+                <th data-column-id="link" data-formatter="page" data-sortable="false" data-width="6em">{{ lang._('Page') }}</th>
+                <th data-column-id="commands" data-formatter="commands" data-sortable="false" data-width="5em">{{ lang._('Commands') }}</th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+        <tfoot></tfoot>
+    </table>
+    <div class="text-muted wo-note">
+        {{ lang._('In is what came from the user or peer, and Out what went to it, each as its service counts it: the captive portal the client\'s IP traffic, with what the coprocessor carried where os-xgs-npu\'s portal overlay runs; OpenVPN its encrypted link; IPsec the session\'s security associations; WireGuard the peer\'s transfer.') }}
+        {{ lang._('An IPsec row is one session, so the users of a road warrior connection are a row each. A WireGuard peer is listed while its last handshake is at most five minutes old, and WireGuard keeps no start time.') }}
+        {{ lang._('Disconnect is there for the captive portal and OpenVPN, through their own actions: IPsec\'s ends a whole connection, and WireGuard has none. Each service is shown only to a user who may open its own page.') }}
+    </div>
+</div>
+
+{{ partial("OPNsense/WhoIsOnline/credit") }}

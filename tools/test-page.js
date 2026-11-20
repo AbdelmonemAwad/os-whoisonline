@@ -1,0 +1,435 @@
+#!/usr/bin/env node
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Abdelmonem Awad <eg2@live.com>
+ *
+ * The page's script (views/OPNsense/WhoIsOnline/index.volt), run under node: taken out of the template as
+ * OPNsense would compile it in English - each lang._('...') the English it stands for - and run against a
+ * small stand-in of jQuery that builds elements and writes them out as HTML, with stand-ins for OPNsense's
+ * own page functions (ajaxCall, UIBootgrid, BootstrapDialog).
+ *
+ * What is checked: the four cards before a reading, from the grid's own answer (one reading for both),
+ * for a service running, not running, in error with what it said, and not shown to the user; the lines
+ * about os-xgs-npu and about a user who may open none of the services' pages; the filter by service in
+ * the grid's request; the formatters - each value written as text, markup in one shown and never run, an
+ * allowed address, WireGuard's last handshake for its start, the bytes, the link to the service's own
+ * page; Disconnect offered only where the API says it may be, asked first, then sent with the session's
+ * service, zone or instance and id as they are, said when it fails, and the grid read again; Refresh.
+ *
+ *   node tools/test-page.js
+ */
+'use strict';
+const fs = require('fs');
+const path = require('path');
+
+const ROOT = path.dirname(__dirname);
+const VOLT = path.join(ROOT, 'src/opnsense/mvc/app/views/OPNsense/WhoIsOnline/index.volt');
+
+let failed = 0;
+let checks = 0;
+
+function check(name, got, want) {
+    checks++;
+    const ok = JSON.stringify(got) === JSON.stringify(want);
+    if (!ok) {
+        failed++;
+        console.log('FAIL ' + name + ' - got ' + JSON.stringify(got) + ', want ' + JSON.stringify(want));
+    } else {
+        console.log('ok   ' + name);
+    }
+}
+
+/* --- the script, as the template compiles it in English --------------------------------------------- */
+
+const volt = fs.readFileSync(VOLT, 'utf8');
+let script = volt.split('<script>')[1].split('</script>')[0].replace(/\{#[\s\S]*?#\}/g, '');
+const BS = String.fromCharCode(92);
+/* Volt escapes what lang._() gives as HTML: an apostrophe comes out as &#039; - so does this */
+script = script.replace(/\{\{\s*lang\._\('((?:[^'\\]|\\.)*)'\)\s*\}\}/g, function (all, text) {
+    return text.split(BS + "'").join('&#039;').split('"').join('&quot;');
+});
+check('the script: no Volt left in it once compiled', script.indexOf('{{'), -1);
+
+/* --- a small jQuery ---------------------------------------------------------------------------------- */
+
+function escape(text) {
+    return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function unescape(text) {
+    return String(text).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#039;/g, "'")
+        .replace(/&amp;/g, '&');
+}
+
+class Node {
+    constructor(tag, classes) {
+        this.tag = tag;
+        this.attrs = {};
+        this.classes = classes ? classes.split(/\s+/).filter(Boolean) : [];
+        this.children = [];
+        this.raw = null;
+        this.shown = true;
+        this.props = {};
+        this.handlers = {};
+    }
+
+    get text() {
+        if (this.raw !== null) {
+            /* a textarea's content is text, markup and all, as a browser parses it */
+            return unescape(this.tag === 'textarea' ? this.raw : this.raw.replace(/<[^>]*>/g, ''));
+        }
+        return this.children.map(c => (typeof c === 'string' ? c : c.text)).join('');
+    }
+
+    get inner() {
+        if (this.raw !== null) {
+            return this.raw;
+        }
+        return this.children.map(c => (typeof c === 'string' ? escape(c) : c.outer)).join('');
+    }
+
+    get outer() {
+        let attrs = '';
+        if (this.classes.length) {
+            attrs += ' class="' + escape(this.classes.join(' ')) + '"';
+        }
+        for (const [k, v] of Object.entries(this.attrs)) {
+            attrs += ' ' + k + '="' + escape(v) + '"';
+        }
+        return '<' + this.tag + attrs + '>' + this.inner + '</' + this.tag + '>';
+    }
+}
+
+const byId = {};
+
+function element(id) {
+    return (byId[id] = byId[id] || new Node('div'));
+}
+
+function wrap(nodes) {
+    const w = {
+        nodes: nodes,
+        addClass(c) {
+            nodes.forEach(n => String(c).split(/\s+/).filter(Boolean).forEach(x => n.classes.includes(x) || n.classes.push(x)));
+            return w;
+        },
+        removeClass(c) {
+            nodes.forEach(n => (n.classes = n.classes.filter(x => !String(c).split(/\s+/).includes(x))));
+            return w;
+        },
+        append(child) {
+            nodes.forEach(n => {
+                n.raw = null;
+                (child && child.nodes ? child.nodes : [child]).forEach(c => n.children.push(c));
+            });
+            return w;
+        },
+        empty() {
+            nodes.forEach(n => {
+                n.children = [];
+                n.raw = null;
+            });
+            return w;
+        },
+        text(value) {
+            if (value === undefined) {
+                return nodes.map(n => n.text).join('');
+            }
+            nodes.forEach(n => {
+                n.raw = null;
+                n.children = [String(value)];
+            });
+            return w;
+        },
+        html(value) {
+            if (value === undefined) {
+                return nodes.length ? nodes[0].inner : '';
+            }
+            nodes.forEach(n => {
+                n.children = [];
+                n.raw = String(value);
+            });
+            return w;
+        },
+        attr(name, value) {
+            if (value === undefined) {
+                return nodes.length ? nodes[0].attrs[name] : undefined;
+            }
+            nodes.forEach(n => (n.attrs[name] = String(value)));
+            return w;
+        },
+        prop(name, value) {
+            if (name === 'outerHTML') {
+                return nodes.length ? nodes[0].outer : '';
+            }
+            if (value === undefined) {
+                return nodes.length ? nodes[0].props[name] : undefined;
+            }
+            nodes.forEach(n => (n.props[name] = value));
+            return w;
+        },
+        val(value) {
+            if (value === undefined) {
+                return nodes.length ? nodes[0].props.value : undefined;
+            }
+            nodes.forEach(n => (n.props.value = value));
+            return w;
+        },
+        toggle(on) {
+            nodes.forEach(n => (n.shown = !!on));
+            return w;
+        },
+        show() {
+            return w.toggle(true);
+        },
+        hide() {
+            return w.toggle(false);
+        },
+        click(fn) {
+            nodes.forEach(n => (n.handlers.click = fn));
+            return w;
+        },
+        change(fn) {
+            nodes.forEach(n => (n.handlers.change = fn));
+            return w;
+        },
+        on(event, fn) {
+            nodes.forEach(n => (n.handlers[event] = fn));
+            return w;
+        },
+        detach() {
+            nodes.forEach(n => (n.detached = true));
+            return w;
+        },
+        insertAfter(target) {
+            nodes.forEach(n => (n.after = target));
+            return w;
+        },
+        tab() {
+            return w;
+        },
+        UIBootgrid(options) {
+            nodes.forEach(n => (n.grid = options));
+            return w;
+        },
+        bootgrid(what) {
+            nodes.forEach(n => (n.reloads = (n.reloads || 0) + (what === 'reload' ? 1 : 0)));
+            return w;
+        }
+    };
+    return w;
+}
+
+let ready = null;
+
+function $(what) {
+    if (typeof what === 'function') {
+        ready = what;
+        return;
+    }
+    if (what && what.nodes) {
+        return what;
+    }
+    if (what === document) {
+        return {ready: fn => (ready = fn)};
+    }
+    const made = /^<(\w+)(?:\s+class="([^"]*)")?\s*\/?>$/.exec(String(what));
+    if (made) {
+        return wrap([new Node(made[1], made[2])]);
+    }
+    if (/^#[\w-]+$/.test(String(what))) {
+        return wrap([element(String(what).slice(1))]);
+    }
+    return wrap([]);
+}
+$.map = function (list, fn) {
+    return list.map((v, i) => fn(v, i));
+};
+$.each = function (list, fn) {
+    if (Array.isArray(list)) {
+        list.forEach((v, i) => fn(i, v));
+    } else {
+        Object.keys(list || {}).forEach(k => fn(k, list[k]));
+    }
+};
+
+const asked = [];
+const answers = {};
+const dialogs = [];
+const alerts = [];
+const document = {};
+const window = {location: {hash: ''}};
+const history = {pushState() {}};
+const BootstrapDialog = {
+    TYPE_WARNING: 'warning',
+    TYPE_DANGER: 'danger',
+    confirm(options) {
+        dialogs.push(options);
+    },
+    alert(options) {
+        alerts.push(options);
+    }
+};
+
+function ajaxCall(url, data, callback) {
+    asked.push(['POST', url, data]);
+    callback(answers[url]);
+}
+
+/* --- the page, run ----------------------------------------------------------------------------------- */
+
+new Function('$', 'document', 'window', 'history', 'BootstrapDialog', 'ajaxCall', script)(
+    $, document, window, history, BootstrapDialog, ajaxCall);
+check('the script waits for the document', typeof ready, 'function');
+ready();
+
+function cards() {
+    return element('wo-cards').children.map(c => ({
+        cls: c.classes.filter(x => x !== 'xgs-card').join(' '),
+        key: c.children[1].text,
+        value: c.children[2].text,
+        sub: c.children[3].text
+    }));
+}
+
+check('before the first reading: the four cards, an ellipsis each', cards().map(c => [c.key, c.value]),
+    [['Captive Portal', '…'], ['OpenVPN', '…'], ['IPsec', '…'], ['WireGuard', '…']]);
+const grid = element('grid-sessions').grid;
+check('the grid: its search, no selection', [grid.search, grid.options.selection], ['/api/whoisonline/sessions/search', false]);
+check('the filter by service: put in the grid\'s header', [element('service_filter_container').detached,
+    element('service_filter_container').after], [true, '#grid-sessions-header .search']);
+
+/* the cards come from the grid's own answer: one reading of the services for both */
+const n = x => Number(x).toLocaleString();
+const running = {
+    total: 11, rowCount: 11, current: 1, rows: [], xgs: false, time: 1795012300,
+    sources: [
+        {service: 'portal', state: 'running', count: 3, zones: 1},
+        {service: 'openvpn', state: 'running', count: 2, servers: 1, failed: 1},
+        {service: 'ipsec', state: 'running', count: 3, connections: 3},
+        {service: 'wireguard', state: 'running', count: 3, instances: 2, peers: 5}
+    ]
+};
+const passed = grid.options.responseHandler(running);
+check('the answer handed on to the grid as it came', passed === running, true);
+check('four services running: green, the count, what each has', cards(), [
+    {cls: 'ok', key: 'Captive Portal', value: n(3), sub: 'Zones on: ' + n(1)},
+    {cls: 'ok', key: 'OpenVPN', value: n(2), sub: 'Servers: ' + n(1) + ' · not answering: ' + n(1)},
+    {cls: 'ok', key: 'IPsec', value: n(3), sub: 'Connections: ' + n(3)},
+    {cls: 'ok', key: 'WireGuard', value: n(3), sub: 'Instances: ' + n(2) + ' · Peers: ' + n(5)}]);
+check('without os-xgs-npu: said; the line for a user who may see nothing not shown',
+    [element('wo-alone').shown, element('wo-xgs').shown, element('wo-none').shown], [true, false, false]);
+
+grid.options.responseHandler({
+    rows: [], xgs: true, sources: [
+        {service: 'portal', state: 'not_running', why: 'no_zone', count: 0},
+        {service: 'openvpn', state: 'error', why: 'failed', count: 0},
+        {service: 'ipsec', state: 'not_running', why: 'not_active', count: 0},
+        {service: 'wireguard', state: 'hidden'}
+    ]
+});
+check('not running grey, with why; an error red, with the service\'s own sentence; hidden grey, saying so', cards(), [
+    {cls: '', key: 'Captive Portal', value: 'not running', sub: 'No zone is on.'},
+    {cls: 'bad', key: 'OpenVPN', value: 'error', sub: 'No server instance answered.'},
+    {cls: '', key: 'IPsec', value: 'not running', sub: 'strongSwan is not running.'},
+    {cls: '', key: 'WireGuard', value: '-', sub: 'Not shown: you may not open its page.'}]);
+check('with os-xgs-npu: said', [element('wo-xgs').shown, element('wo-alone').shown], [true, false]);
+
+grid.options.responseHandler({
+    rows: [], xgs: false, sources: [
+        {service: 'portal', state: 'error', why: 'unreadable', text: 'Execute error', count: 0},
+        {service: 'openvpn', state: 'not_running', why: 'stopped', count: 0},
+        {service: 'ipsec', state: 'error', why: 'timeout', count: 0},
+        {service: 'wireguard', state: 'error', why: 'something new', text: 'a &lt;b&gt; tag', count: 0}
+    ]
+});
+check('an error with the service\'s first line after the reason; a reason not known: only the line, as text',
+    cards().map(c => c.sub), ['Its answer could not be read. Execute error', 'The service is stopped.',
+        'It did not answer in time.', 'a <b> tag']);
+grid.options.responseHandler({rows: [], xgs: false, sources: ['portal', 'openvpn', 'ipsec', 'wireguard'].map(s => ({service: s, state: 'hidden'}))});
+check('a user who may open none of the four pages: said', element('wo-none').shown, true);
+grid.options.responseHandler(null);
+check('no answer the page can read: the four cards red, saying so; nothing said of os-xgs-npu',
+    [cards().map(c => [c.cls, c.value, c.sub]), element('wo-none').shown, element('wo-xgs').shown, element('wo-alone').shown],
+    [[['bad', 'error', 'The reading of the services failed.'], ['bad', 'error', 'The reading of the services failed.'],
+        ['bad', 'error', 'The reading of the services failed.'], ['bad', 'error', 'The reading of the services failed.']],
+    false, false, false]);
+
+/* the filter by service, in the grid's own request */
+element('service_filter').props.value = [];
+check('no service chosen: the request as it was', grid.options.requestHandler({current: 1}), {current: 1});
+element('service_filter').props.value = ['ipsec', 'wireguard'];
+check('services chosen: sent', grid.options.requestHandler({current: 1}), {current: 1, service: ['ipsec', 'wireguard']});
+const before = element('grid-sessions').reloads || 0;
+element('service_filter').handlers.change();
+check('a change of the filter reads the grid again', element('grid-sessions').reloads, before + 1);
+
+/* the formatters */
+const f = grid.options.formatters;
+/* what the API gives comes escaped (htmlspecialchars); markup in it is shown, never run */
+const alice = {service: 'portal', where: '0', where_name: 'Guests &amp; visitors', id: 'fXoDd0Y3NqMmkrPkDAqguQ==',
+    user: 'alice&lt;img src=x onerror=alert(1)&gt;', kind: '', address: '192.0.2.10', since: 1795011879, handshake: null,
+    bytes_in: 14495162811, bytes_out: 10861661, link: '/ui/captiveportal/session', can_disconnect: true};
+check('service: its name', [f.service({}, alice), f.service({}, {service: 'ipsec'})], ['Captive Portal', 'IPsec']);
+check('a service not known: written as text', f.service({}, {service: '<b>x</b>'}), '&lt;b&gt;x&lt;/b&gt;');
+check('where: the name, as text', f.text({id: 'where_name'}, alice), 'Guests &amp; visitors');
+check('user: markup in a name written as text', f.user({id: 'user'}, alice), 'alice&lt;img src=x onerror=alert(1)&gt;');
+check('user: an allowed address and an allowed MAC address of the zone, muted; none at all',
+    [f.user({}, {user: '', kind: 'address'}), f.user({}, {user: '', kind: 'mac'}), f.user({}, {user: '', kind: ''})],
+    ['<span class="text-muted">allowed address</span>', '<span class="text-muted">allowed MAC address</span>', '-']);
+check('address: as text; none', [f.text({id: 'address'}, alice), f.text({id: 'address'}, {address: ''})], ['192.0.2.10', '-']);
+check('since: the start, in the reader\'s own time', f.since({}, alice), escape(new Date(1795011879 * 1000).toLocaleString()));
+check('since: a WireGuard peer has none - its last handshake, muted', f.since({}, {since: null, handshake: 1795012270}),
+    '<span class="text-muted">last handshake ' + escape(new Date(1795012270 * 1000).toLocaleString()) + '</span>');
+check('since: nothing known', f.since({}, {since: null, handshake: null}), '-');
+check('bytes: in decimal units', [f.bytes({id: 'bytes_in'}, alice), f.bytes({id: 'bytes_out'}, alice), f.bytes({id: 'x'}, {x: 999}),
+    f.bytes({id: 'x'}, {x: 0})], [(14.5).toLocaleString() + ' GB', (10.9).toLocaleString() + ' MB', '999 B', '0 B']);
+check('page: a link to the service\'s own page', f.page({}, {link: '/ui/openvpn/status#search=203.0.113.7%3A51234'}),
+    '<a href="/ui/openvpn/status#search=203.0.113.7%3A51234"><i class="fa fa-fw fa-external-link"></i><span> Open</span></a>');
+check('page: a quote in a link kept inside the attribute', f.page({}, {link: '/ui/x" onmouseover="alert(1)'})
+    .indexOf('href="/ui/x&quot; onmouseover=&quot;alert(1)"') > 0, true);
+check('page: none', f.page({}, {link: ''}), '-');
+
+/* Disconnect */
+const disconnect = grid.commands.disconnect;
+check('Disconnect: offered where the API says the user may, not elsewhere',
+    [disconnect.filter({getData: () => alice}), disconnect.filter({getData: () => ({can_disconnect: false})})], [true, false]);
+asked.length = 0;
+const dave = {service: 'openvpn', where: 'f4c2b6a0-3d1e-4c5b-9a8f-0e1d2c3b4a59', id: '203.0.113.7:51234', user: 'dave',
+    can_disconnect: true};
+disconnect.method({}, {getData: () => dave});
+check('Disconnect: asked first, nothing sent', [dialogs.length, asked.length, dialogs[0].btnOKLabel], [1, 0, 'Disconnect']);
+check('Disconnect: what the dialog says', [dialogs[0].title, dialogs[0].message], ['Disconnect this session',
+    'The session ends now, by its service&#039;s own action. The user can log in or connect again.']);
+dialogs[0].callback(false);
+check('Disconnect: not confirmed, nothing sent', asked.length, 0);
+answers['/api/whoisonline/sessions/disconnect'] = {status: 'disconnected', dropped: 2, released: 2, left: 0};
+let reloads = element('grid-sessions').reloads || 0;
+dialogs[0].callback(true);
+check('Disconnect: the service, the instance and the id as they are, sent', asked[0],
+    ['POST', '/api/whoisonline/sessions/disconnect', {service: 'openvpn', where: 'f4c2b6a0-3d1e-4c5b-9a8f-0e1d2c3b4a59',
+        id: '203.0.113.7:51234'}]);
+check('Disconnect done: no alert, the grid and the cards read again', [alerts.length, element('grid-sessions').reloads], [0, reloads + 1]);
+asked.length = 0;
+disconnect.method({}, {getData: () => ({service: 'portal', where: '0', id: 'l+s0/4l3klp1CfiOVdeXuA==', can_disconnect: true})});
+answers['/api/whoisonline/sessions/disconnect'] = {status: 'gone'};
+dialogs[1].callback(true);
+check('a portal session\'s id sent as it is, its zone; one gone in between: no alert', [asked[0][2], alerts.length],
+    [{service: 'portal', where: '0', id: 'l+s0/4l3klp1CfiOVdeXuA=='}, 0]);
+for (const answer of [{status: 'refused'}, {status: 'failed'}, undefined]) {
+    alerts.length = 0;
+    disconnect.method({}, {getData: () => alice});
+    answers['/api/whoisonline/sessions/disconnect'] = answer;
+    reloads = element('grid-sessions').reloads;
+    dialogs[dialogs.length - 1].callback(true);
+    check('Disconnect ' + JSON.stringify(answer) + ': said, and the grid read again', [alerts.length,
+        alerts.length ? alerts[0].message : null, element('grid-sessions').reloads], [1, 'It could not be disconnected.', reloads + 1]);
+}
+
+/* Refresh */
+reloads = element('grid-sessions').reloads;
+element('refreshAct').handlers.click();
+check('Refresh: the grid read again, and the cards with it', element('grid-sessions').reloads, reloads + 1);
+
+console.log(failed ? failed + ' of ' + checks + ' checks failed' : checks + ' checks passed');
+process.exit(failed ? 1 : 0);
