@@ -360,9 +360,10 @@ class Box:
         return self.answers.get(args)
 
     def in_table(self, zone):
+        """What pfctl shows of the zone's table at this look: a list of addresses, or None where it failed."""
         self.event('table %s' % zone)
         held = self.tables.pop(0) if len(self.tables) > 1 else (self.tables[0] if self.tables else [])
-        return dc.ends(held)
+        return None if held is None else dc.ends(held)
 
     def say(self, message):
         self.logged.append(message)
@@ -427,6 +428,26 @@ try:
                                     any('still in the portal\'s table' in m for m in box.logged)),
           ('disconnected', ['2001:db8:10::77'], 1, 'release 3', True, True))
     check('the wait: no longer than it is given', 1.9 < took < 3.5, True)
+
+    # pfctl failing while the table is waited for: an address it said nothing of is not handed back
+    box = Box(tmp)
+    box.disconnected[BOB] = json.dumps({'zoneid': 0, 'sessionid': BOB, 'ip_address': '2001:db8:10::5',
+                                        'terminateCause': 'Admin-Reset'})
+    box.tables = [None]
+    status, out = run('portal', '0', BOB)
+    check('pfctl failing at every look: both addresses taken as still let through - neither handed back, both named, '
+          'and why', (out['status'], out['left'], out['released'], [e for e in box.events() if e.startswith('release')],
+                      any('the portal\'s table of zone 0 could not be read: 2001:db8:10::5, 2001:db8:10::77 not handed '
+                          'back from hardware' in m for m in out['notes'])),
+          ('disconnected', ['2001:db8:10::5', '2001:db8:10::77'], 0, [], True))
+    box = Box(tmp)
+    box.disconnected[BOB] = json.dumps({'zoneid': 0, 'sessionid': BOB, 'ip_address': '2001:db8:10::5',
+                                        'terminateCause': 'Admin-Reset'})
+    box.tables = [None, ['2001:db8:10::77'], []]
+    status, out = run('portal', '0', BOB)
+    check('a look pfctl did not answer, then the table again: waited on, both handed back once it holds neither',
+          (out['left'], out['released'], [e for e in box.events() if e.startswith('table')].count('table 0')),
+          ([], 2, 3))
 
     # hwdrop failing, slow, stuck
     box = Box(tmp)
@@ -701,14 +722,20 @@ try:
     pfctl = os.path.join(tmp, 'pfctl')
     with open(pfctl, 'w') as handle:
         handle.write('#!/bin/sh\ncase "$2" in\n__captiveportal_zone_0) printf "   192.0.2.10\\n   2001:DB8:10:0::77\\n" ;;\n'
+                     '__captiveportal_zone_2) sleep 5 ;;\n'
+                     '__captiveportal_zone_5) echo "pfctl: DIOCRGETADDRS: Operation not permitted" >&2; exit 1 ;;\n'
                      '*) echo "pfctl: Table does not exist." >&2; exit 1 ;;\nesac\n')
     os.chmod(pfctl, 0o755)
-    dc.in_table, dc.PFCTL = REAL_IN_TABLE, pfctl
+    dc.in_table, dc.PFCTL, dc.PF_TIMEOUT = REAL_IN_TABLE, pfctl, 1
     check('the zone\'s table read with pfctl, each address in its short form', dc.in_table('0'),
           {'192.0.2.10', '2001:db8:10::77'})
-    check('a table pf does not have: empty', dc.in_table('3'), set())
+    check('a table pf does not have: it holds nobody', dc.in_table('3'), set())
+    started = time.monotonic()
+    check('pfctl refusing otherwise, or hanging past its time: nothing known', [dc.in_table('5'), dc.in_table('2')],
+          [None, None])
+    check('the hanging one left at its time', time.monotonic() - started < 3, True)
     dc.PFCTL = os.path.join(tmp, 'none')
-    check('no pfctl: empty', dc.in_table('0'), set())
+    check('no pfctl: nothing known', dc.in_table('0'), None)
 
     check('no signal handler and no timer', (signal.getsignal(signal.SIGALRM), signal.getitimer(signal.ITIMER_REAL)),
           (signal.SIG_DFL, (0.0, 0.0)))

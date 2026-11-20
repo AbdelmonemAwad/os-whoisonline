@@ -52,7 +52,8 @@ seconds at most - what the coprocessor dropped is handed back (hwdrop.release_ad
 host, pf has no state for it and the zone no longer lets the address through, so pf decides its frames
 as a new connection's, and the portal's own rules turn it away. The reason for the drop has ended there:
 nothing is left dropped on the coprocessor for an address the zone may let through again. An address
-still in the table at the end is not handed back, and the answer and the log name it.
+still in the table at the end is not handed back, nor any where pf did not answer the last look, and the
+answer and the log name them.
 
 No other pf state is killed here: the portal's own action kills its address's, as its page's disconnect
 does. OpenVPN's clients are not put in hardware - by os-xgs-npu's source a tunnel's interface is no way
@@ -76,6 +77,7 @@ PFCTL = '/sbin/pfctl'
 XGS = '/usr/local/opnsense/scripts/xgs'          # os-xgs-npu's scripts: there when it is installed
 HWDROP = os.path.join(XGS, 'hwdrop.py')
 TIMEOUT = 30            # seconds one of OPNsense's actions may take
+PF_TIMEOUT = 5          # seconds pfctl may take to show the zone's table
 HW_DEADLINE = 5         # seconds a hardware step may take; then the disconnect goes on without it
 WAIT = 15               # seconds the portal has to take the session's addresses out of the zone's table
 STEP = 1                # seconds between two looks at the table
@@ -285,27 +287,32 @@ def release_in_hardware(addresses, path, note):
 # --- the two services --------------------------------------------------------------------------------------
 
 def in_table(zone):
-    """The addresses the zone's pf table holds now; an empty set when pf has no such table."""
+    """The addresses the zone's pf table holds now - none where pf has no such table - or None where pf
+    could not be asked, or failed: then nothing is known of them."""
     try:
         done = subprocess.run([PFCTL, '-t', TABLE % zone, '-T', 'show'], capture_output=True, text=True,
-                              errors='replace', timeout=TIMEOUT)
+                              errors='replace', timeout=PF_TIMEOUT)
     except (OSError, subprocess.SubprocessError):
-        return set()
+        return None
     if done.returncode != 0:
-        return set()
+        # pfctl's words for a table it does not have (pf_strerror(ESRCH)): it holds nobody
+        return set() if 'Table does not exist' in (done.stderr or '') else None
     return ends(line.strip() for line in (done.stdout or '').splitlines() if line.strip())
 
 
 def still_listed(zone, addresses, wait=None):
-    """Of addresses, those the zone's table still holds once it holds none of them, or after `wait`
-    seconds, looked at a second at a time."""
+    """(of addresses, those the zone's table still holds once it holds none of them, or after `wait`
+    seconds, looked at a second at a time; whether the last look was answered). A look pf did not
+    answer says nothing: the wait goes on, and where the last look is one, every address is taken as
+    still held - none is handed back that the zone may still let through."""
     wait = WAIT if wait is None else wait
     want = ends(addresses)
     until = time.monotonic() + wait
     while True:
-        left = want & in_table(zone)
+        held = in_table(zone)
+        left = want if held is None else want & held
         if not left or time.monotonic() >= until:
-            return sorted(left)
+            return sorted(left), held is not None
         time.sleep(STEP)
 
 
@@ -347,14 +354,17 @@ def portal(zone, session):
             note('the portal did not answer the disconnect of the session at %s (zone %s)'
                  % (named(addresses) or 'no address', zone))
         return out
-    left = still_listed(zone, addresses) if addresses else []
+    left, read = still_listed(zone, addresses) if addresses else ([], True)
     released = None
     if dropped is not None:
         back = [a for a in addresses if a not in left]
         released = release_in_hardware(back, HWDROP, note) if back else 0
-    if left:
+    if left and read:
         note('%s still in the portal\'s table of zone %s after %d s: not handed back from hardware'
              % (named(left), zone, WAIT))
+    elif left:
+        note('the portal\'s table of zone %s could not be read: %s not handed back from hardware'
+             % (zone, named(left)))
     out = {'status': 'disconnected', 'left': left, 'notes': notes}
     line = 'the portal session at %s (zone %s) disconnected' % (named(addresses) or 'no address', zone)
     if dropped is not None:
