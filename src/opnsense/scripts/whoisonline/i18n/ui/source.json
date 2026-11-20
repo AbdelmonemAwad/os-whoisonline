@@ -8,7 +8,7 @@
  "Commands",
  "Connections",
  "Disconnect",
- "Disconnect is there for the captive portal and OpenVPN, through their own actions: IPsec's ends a whole connection, and WireGuard has none. Each service is shown only to a user who may open its own page.",
+ "Disconnect is there for a captive portal login and an OpenVPN client, through their own actions. A zone's allowed address or MAC address has none: it is the zone's setting, changed in Services: Captive Portal: Administration, and the portal would keep it out until it starts again. IPsec's own disconnect ends a whole connection, and WireGuard has none. Each service is shown only to a user who may open its own page.",
  "Disconnect this session",
  "Disconnected by its certificate's common name: OpenVPN ended %s clients of the instance that had it.",
  "ID",

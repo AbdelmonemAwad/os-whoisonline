@@ -133,6 +133,17 @@ check('an allowed address of the zone: no user, its kind said', (portal[1]['user
 check('a roaming session: its first address the row\'s, every one kept for the disconnect',
       (portal[2]['address'], portal[2]['addresses']), ('2001:db8:10::5', ['2001:db8:10::5', '2001:db8:10::77']))
 check('no MAC address in the answer', any('mac' in k.lower() for r in answer['sessions'] for k in r), False)
+allowed = json.loads(fixture('portal-list-clients.json')) + [
+    {'zoneid': 0, 'sessionId': 'c3VibmV0LWVudHJ5LTAwMQ==', 'authenticated_via': '---ip---', 'userName': '',
+     'startTime': 1795010000.5, 'ipAddress': '192.0.2.128/25', 'macAddress': '', 'bytes_in': 0, 'bytes_out': 0,
+     'ipAddresses': ['192.0.2.128/25']},
+    {'zoneid': 0, 'sessionId': 'bWFjLWVudHJ5LTAwMDAwMQ==', 'authenticated_via': '---mac---', 'userName': '',
+     'startTime': 1795010000.5, 'ipAddress': '', 'macAddress': '02:00:00:00:00:0d', 'bytes_in': 0, 'bytes_out': 0,
+     'ipAddresses': []}]
+extra = rows_of(Box(but(('captiveportal', 'list_clients', ''), json.dumps(allowed))).collect(), 'portal')[3:]
+check('a zone\'s allowed subnet: a row, the network as written its address; an allowed MAC address whose device '
+      'has no address yet: a row with none', [(r['kind'], r['address'], r['addresses']) for r in extra],
+      [('address', '192.0.2.128/25', ['192.0.2.128/25']), ('mac', '', [])])
 
 ovpn = rows_of(answer, 'openvpn')
 check('an OpenVPN client: the instance, its real address as OpenVPN 2.7 lists it as its id, the user name, the '

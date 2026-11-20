@@ -515,6 +515,19 @@ try:
           (out['status'], out['released'], box.events()[-1], any('did not answer the disconnect' in m for m in box.logged)),
           ('failed', 2, 'release 1,2', True))
     box = Box(tmp)
+    status, out = run('portal', '0', 'l+s0/4l3klp1CfiOVdeXuA==')
+    check('a zone\'s allowed address: refused - the zone\'s setting, out until the portal starts again were it '
+          'disconnected - the portal not asked, nothing in hardware', (out, box.events()),
+          ({'status': 'refused', 'why': 'allowed'}, ['configctl captiveportal list_clients 0']))
+    mac = {'zoneid': 0, 'sessionId': 'bWFjLWVudHJ5LTAwMDAwMQ==', 'authenticated_via': '---mac---', 'userName': '',
+           'ipAddress': '192.0.2.40', 'ipAddresses': ['192.0.2.40']}
+    box = Box(tmp)
+    box.answers[('captiveportal', 'list_clients', '0')] = json.dumps(
+        json.loads(box.answers[('captiveportal', 'list_clients', '0')]) + [mac])
+    status, out = run('portal', '0', mac['sessionId'])
+    check('a zone\'s allowed MAC address: the same', (out, box.events()),
+          ({'status': 'refused', 'why': 'allowed'}, ['configctl captiveportal list_clients 0']))
+    box = Box(tmp)
     box.answers[('captiveportal', 'list_clients', '0')] = 'Execute error'
     status, out = run('portal', '0', ALICE)
     check('the portal\'s sessions unreadable: failed, nothing done', (out['status'], box.events()),

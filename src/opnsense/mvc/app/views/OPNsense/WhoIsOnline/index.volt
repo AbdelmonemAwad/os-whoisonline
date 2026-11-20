@@ -348,7 +348,7 @@
     <div class="text-muted wo-note">
         {{ lang._('In is what came from the user or peer, and Out what went to it, each as its service counts it: the captive portal the client\'s IP traffic, with what the coprocessor carried where os-xgs-npu\'s portal overlay runs; OpenVPN its encrypted link; IPsec the session\'s security associations; WireGuard the peer\'s transfer.') }}
         {{ lang._('An IPsec row is one session, so the users of a road warrior connection are a row each. A WireGuard peer is listed while its last handshake is at most five minutes old, and WireGuard keeps no start time.') }}
-        {{ lang._('Disconnect is there for the captive portal and OpenVPN, through their own actions: IPsec\'s ends a whole connection, and WireGuard has none. Each service is shown only to a user who may open its own page.') }}
+        {{ lang._('Disconnect is there for a captive portal login and an OpenVPN client, through their own actions. A zone\'s allowed address or MAC address has none: it is the zone\'s setting, changed in Services: Captive Portal: Administration, and the portal would keep it out until it starts again. IPsec\'s own disconnect ends a whole connection, and WireGuard has none. Each service is shown only to a user who may open its own page.') }}
     </div>
 </div>
 

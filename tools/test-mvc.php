@@ -371,8 +371,9 @@ namespace {
             'id' => 'fXoDd0Y3NqMmkrPkDAqguQ==', 'user' => 'alice', 'kind' => '', 'address' => '192.0.2.10',
             'since' => 1795011879, 'handshake' => null, 'bytes_in' => 14495162811, 'bytes_out' => 10861661,
             'link' => '/ui/captiveportal/session', 'can_disconnect' => true, 'order' => 1]);
-    check('the zone\'s allowed address: no user, its kind', [row($out['rows'], 'portal', 0)['user'], row($out['rows'], 'portal', 0)['kind']],
-        ['', 'address']);
+    check('the zone\'s allowed address: no user, its kind, no Disconnect - it is the zone\'s setting',
+        [row($out['rows'], 'portal', 0)['user'], row($out['rows'], 'portal', 0)['kind'], row($out['rows'], 'portal', 0)['can_disconnect']],
+        ['', 'address', false]);
     $dave = row($out['rows'], 'openvpn', 0);
     check('an OpenVPN client: its instance\'s description, the page\'s search by its real address, Disconnect',
         [$dave['user'], $dave['where_name'], $dave['link'], $dave['can_disconnect']],
@@ -464,6 +465,35 @@ namespace {
         count($out['rows']), 12);
     check('a user name of two lines left empty, an address that is markup left empty, numbers that are strings none',
         [$eve[0]['user'], $eve[0]['address'], $eve[0]['since'], $eve[0]['bytes_in'], $eve[0]['bytes_out']], ['', '', null, 0, 0]);
+
+    /* a zone's allowed subnet and allowed MAC address, which the portal keeps as sessions of their own */
+    $allowed = json_decode($answer, true);
+    $allowed['sessions'][] = ['service' => 'portal', 'where' => '0', 'id' => 'c3VibmV0LWVudHJ5LTAwMQ==', 'user' => '',
+        'kind' => 'address', 'address' => '192.0.2.128/25'];
+    $allowed['sessions'][] = ['service' => 'portal', 'where' => '0', 'id' => 'djYtc3VibmV0LWVudHJ5MQ==', 'user' => '',
+        'kind' => 'address', 'address' => '2001:db8:20::/64'];
+    $allowed['sessions'][] = ['service' => 'portal', 'where' => '0', 'id' => 'bWFjLWVudHJ5LTAwMDAwMQ==', 'user' => '',
+        'kind' => 'mac', 'address' => ''];
+    $allowed['sessions'][] = ['service' => 'portal', 'where' => '0', 'id' => 'YmFkLXByZWZpeC0wMDAwMQ==', 'user' => 'x',
+        'address' => '192.0.2.0/129'];
+    $allowed['sessions'][] = ['service' => 'openvpn', 'where' => 'f4c2b6a0-3d1e-4c5b-9a8f-0e1d2c3b4a59',
+        'id' => 'udp4:192.0.2.77:1', 'user' => 'x', 'kind' => 'address'];
+    Backend::$answers['whoisonline list'] = json_encode($allowed);
+    $out = search('root');
+    $byid = [];
+    foreach ($out['rows'] as $r) {
+        $byid[$r['id']] = $r;
+    }
+    check('an allowed subnet shown as written, IPv4 and IPv6; an allowed MAC address with no address yet; none of '
+        . 'the zone\'s allowed entries with Disconnect, a login with it',
+        [$byid['c3VibmV0LWVudHJ5LTAwMQ==']['address'], $byid['djYtc3VibmV0LWVudHJ5MQ==']['address'],
+            $byid['bWFjLWVudHJ5LTAwMDAwMQ==']['kind'], $byid['c3VibmV0LWVudHJ5LTAwMQ==']['can_disconnect'],
+            $byid['djYtc3VibmV0LWVudHJ5MQ==']['can_disconnect'], $byid['bWFjLWVudHJ5LTAwMDAwMQ==']['can_disconnect'],
+            $byid['fXoDd0Y3NqMmkrPkDAqguQ==']['can_disconnect']],
+        ['192.0.2.128/25', '2001:db8:20::/64', 'mac', false, false, false, true]);
+    check('a prefix past 128 is no address; a kind only on a portal row',
+        [$byid['YmFkLXByZWZpeC0wMDAwMQ==']['address'], $byid['udp4:192.0.2.77:1']['kind'],
+            $byid['udp4:192.0.2.77:1']['can_disconnect']], ['', '', true]);
     Backend::$answers['whoisonline list'] = $answer;
 
     \Stand\Models::$fail = ['portal', 'wireguard'];

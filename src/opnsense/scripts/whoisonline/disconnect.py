@@ -8,7 +8,10 @@ action, as settled point 6 has it: a captive portal session or an OpenVPN client
 ends a whole connection - every road warrior on it - and WireGuard has none, so neither has the button.
 
     disconnect.py portal <zone> <session id>
-        the portal's own `captiveportal disconnect <session id> Admin-Reset`, as its Sessions page sends
+        the portal's own `captiveportal disconnect <session id> Admin-Reset`, as its Sessions page sends -
+        for a login, not for a zone's allowed address or MAC address, which is the zone's setting: the
+        portal makes its session once, as its background process starts, so one disconnected stays out
+        until the portal starts again
     disconnect.py openvpn <instance> <real address>
         OpenVPN's own `openvpn kill <instance> ...`: by the client's real address, in the form OpenVPN
         2.7 takes one; by its common name only where that finds nothing and no other client of the
@@ -316,6 +319,11 @@ def portal(zone, session):
                   and text(c.get('zoneid')) == zone), None)
     if found is None:
         return {'status': 'gone'}
+    if text(found.get('authenticated_via')) in ('---ip---', '---mac---'):
+        # A zone's allowed address or MAC address: the zone's setting, whose session the portal makes once,
+        # as its background process starts (initialize_fixed()) - disconnected, the device would stay out
+        # until the portal starts again. Services: Captive Portal: Administration changes it.
+        return {'status': 'refused', 'why': 'allowed'}
     address = text(found.get('ipAddress'))
     addresses = sorted(ends([address] + [text(a) for a in found.get('ipAddresses') or []]))
     notes = []

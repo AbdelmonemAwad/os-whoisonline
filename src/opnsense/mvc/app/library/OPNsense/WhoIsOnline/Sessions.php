@@ -48,8 +48,9 @@ class Sessions
         'ipsec' => '/^[0-9]{1,20}$/D',
         'wireguard' => '/^[A-Za-z0-9+\/=]{1,64}$/D',
     ];
-    /* an address as the services print one: IPv4 or IPv6, with a port, in brackets or with its zone */
-    const ADDRESS = '/^[0-9A-Za-z.:\[\]%_-]{0,80}$/D';
+    /* an address as the services print one: IPv4 or IPv6, with a port, in brackets or with its zone; or a
+       network, as a zone's allowed address may be one (the portal's allowedaddresses, a NetworkField) */
+    const ADDRESS = '/^[0-9A-Za-z.:\[\]%_-]{0,80}(\/(12[0-8]|1[01][0-9]|[1-9]?[0-9]))?$/D';
     const DETAILS = ['zones', 'servers', 'failed', 'connections', 'instances', 'peers'];
 
     /**
@@ -219,6 +220,7 @@ class Sessions
             }
         }
         $kind = (string)($session['kind'] ?? '');
+        $kind = $service === 'portal' && in_array($kind, ['address', 'mac'], true) ? $kind : '';
         return [
             'key' => $service . ':' . $where . ':' . $id,
             'service' => $service,
@@ -226,14 +228,19 @@ class Sessions
             'where_name' => self::where($service, $where, $names),
             'id' => $id,
             'user' => $user,
-            'kind' => in_array($kind, ['address', 'mac'], true) ? $kind : '',
+            'kind' => $kind,
             'address' => $address,
             'since' => self::time($session['since'] ?? null),
             'handshake' => $handshake,
             'bytes_in' => self::count($session['bytes_in'] ?? 0),
             'bytes_out' => self::count($session['bytes_out'] ?? 0),
             'link' => self::link($service, $session),
-            'can_disconnect' => self::mayDisconnect($service, $mayOpen),
+            /* A zone's allowed address or MAC address is no login but the zone's setting: the portal makes
+               its session once, as its background process starts (cp-background-process.py,
+               initialize_fixed()), so one disconnected stays out until the portal starts again, and the
+               device has no way back meanwhile. It is changed in Services: Captive Portal:
+               Administration, and has no Disconnect here. */
+            'can_disconnect' => $kind === '' && self::mayDisconnect($service, $mayOpen),
         ];
     }
 
