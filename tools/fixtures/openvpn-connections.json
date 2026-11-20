@@ -6,7 +6,7 @@
    "client_list": [
     {
      "common_name": "dave-laptop",
-     "real_address": "203.0.113.7:51234",
+     "real_address": "udp4:203.0.113.7:51234",
      "virtual_address": "10.0.0.6",
      "virtual_ipv6_address": "",
      "bytes_received": "4096000",
@@ -20,7 +20,7 @@
     },
     {
      "common_name": "erin-phone",
-     "real_address": "198.51.100.44:1194",
+     "real_address": "udp6:[2001:db8:4::44]:1194",
      "virtual_address": "",
      "virtual_ipv6_address": "2001:db8:8::1000",
      "bytes_received": "1000",
@@ -37,7 +37,7 @@
     {
      "virtual_address": "10.0.0.6",
      "common_name": "dave-laptop",
-     "real_address": "203.0.113.7:51234",
+     "real_address": "udp4:203.0.113.7:51234",
      "last_ref": "2026-11-18 14:30:00",
      "last_ref__time_t_": "1795012200"
     }

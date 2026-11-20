@@ -135,9 +135,9 @@ check('a roaming session: its first address the row\'s, every one kept for the d
 check('no MAC address in the answer', any('mac' in k.lower() for r in answer['sessions'] for k in r), False)
 
 ovpn = rows_of(answer, 'openvpn')
-check('an OpenVPN client: the instance, its real address as its id, the user name, the virtual address, '
-      'the start, the link\'s bytes', ovpn[0],
-      {'service': 'openvpn', 'where': 'f4c2b6a0-3d1e-4c5b-9a8f-0e1d2c3b4a59', 'id': '203.0.113.7:51234',
+check('an OpenVPN client: the instance, its real address as OpenVPN 2.7 lists it as its id, the user name, the '
+      'virtual address, the start, the link\'s bytes', ovpn[0],
+      {'service': 'openvpn', 'where': 'f4c2b6a0-3d1e-4c5b-9a8f-0e1d2c3b4a59', 'id': 'udp4:203.0.113.7:51234',
        'user': 'dave', 'common_name': 'dave-laptop', 'address': '10.0.0.6', 'since': 1795010400,
        'bytes_in': 4096000, 'bytes_out': 8192000})
 check('a client with no user name (UNDEF): its common name; an IPv6 tunnel: its IPv6 address',

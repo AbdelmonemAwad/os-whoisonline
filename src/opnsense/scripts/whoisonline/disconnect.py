@@ -10,11 +10,30 @@ ends a whole connection - every road warrior on it - and WireGuard has none, so 
     disconnect.py portal <zone> <session id>
         the portal's own `captiveportal disconnect <session id> Admin-Reset`, as its Sessions page sends
     disconnect.py openvpn <instance> <real address>
-        OpenVPN's own `openvpn kill <instance> <real address>`, then by the client's common name where
-        OpenVPN does not find that address, as OPNsense's Connection Status page does
+        OpenVPN's own `openvpn kill <instance> ...`: by the client's real address, in the form OpenVPN
+        2.7 takes one; by its common name only where that finds nothing and no other client of the
+        instance has the name (below)
 
 Only a session the service lists now, in that zone or instance, is disconnected: the page's row names it,
 and what reaches the service's action is what the service itself listed, never the page's text.
+
+OPENVPN 2.7'S KILL. OPNsense's `openvpn kill <instance> <victim>` writes `kill <victim>` to the instance's
+management socket (kill_session.py) and answers `killed`, with how many clients went, or `not_found`.
+OpenVPN 2.7 (manage.c, man_kill()) splits the victim at its colons: three fields led by `udp` or `tcp` -
+`udp:<IPv4>:<port>`, `tcp:<IPv4>:<port>` - are a real address, and end that one client
+(multi.c, management_callback_kill_by_addr()); anything else is a common name, its first field, and ends
+every client of the instance whose certificate has it (management_callback_kill_by_cn()). The real
+address its status lists carries the socket's protocol (mroute.c, mroute_addr_print_ex(): `udp4:`,
+`tcp4-server:`, `udp6:`), which as a victim is neither form, and `<address>:<port>` alone is read as a
+common name. So the real address is sent as `udp:<IPv4>:<port>` or `tcp:<IPv4>:<port>`, by the protocol
+it is listed with - both in turn where it is listed with none. An IPv6 address has no such form (its
+getaddr() is IPv4's), and an IPv4 client of a socket that takes both families is kept by OpenVPN as an
+IPv6 address, which an IPv4 victim does not match: only then, where the address finds nothing, is the
+client ended by its common name - and only when no other client the instance lists has that name, as
+OpenVPN would end them all and a row is one client. The name goes in double quotes, a quote or backslash
+in it escaped, as OpenVPN's command line takes a parameter with spaces (options_parse.c, parse_line()); a
+name with a colon, which man_kill() would split, or longer than the 127 bytes it keeps, is not sent. Where
+nothing was ended, the instance is asked again: a client it still lists is `failed`, never `gone`.
 
 THE CUT, WHERE THE PORTAL'S CLIENTS RUN IN HARDWARE. The portal's own disconnect takes the session's
 address out of the zone's pf table and kills its states there and then (lib/pf.py, remove_from_table);
@@ -61,13 +80,16 @@ UNKNOWN = 'unknown'     # how many a hardware step dropped or handed back, when 
 TABLE = '__captiveportal_zone_%s'                # the portal's table of a zone (lib/pf.py)
 # A session's id as the portal makes it - sixteen random bytes in base64 (lib/db.py, add_client) - and a
 # zone's number (0 to 19 in the portal's model); an instance's id - its uuid, or a legacy server's vpnid -
-# and a client's real address as OpenVPN prints it (ip:port): one word, no quote or backslash, as it goes
-# into OpenVPN's management command `kill <address>`. Each is matched whole, and against what the
-# service lists.
+# and a client's real address as OpenVPN prints it (`udp4:192.0.2.7:51234`): one word, no quote or
+# backslash. Each is matched whole, and against what the service lists.
 SESSION = re.compile(r'[A-Za-z0-9+/=]{1,64}')
 ZONE = re.compile(r'[0-9]{1,3}')
 INSTANCE = re.compile(r'[A-Za-z0-9-]{1,64}')
 REAL = re.compile(r'[^\s\'"\\]{1,128}')
+# A real address as OpenVPN 2.7 lists an IPv4 one: the socket's protocol first where it has one
+# (`udp4`, `udp6`, `tcp4-server`, ...), then the address and the port.
+REAL_IPV4 = re.compile(r'(?:(udp|tcp)[46]?(?:-server|-client)?:)?([0-9]{1,3}(?:\.[0-9]{1,3}){3}):([0-9]{1,5})')
+CN_BYTES = 127          # of a common name, what OpenVPN's kill keeps (manage.c, man_kill(): char[128])
 _left = []              # the hardware steps left at their deadline, while they still run
 
 
@@ -335,31 +357,99 @@ def portal(zone, session):
     return out
 
 
+def by_address(real):
+    """The victims OpenVPN 2.7's kill takes as this real address - `udp:<IPv4>:<port>` and
+    `tcp:<IPv4>:<port>` - by the protocol it is listed with, both where it is listed with none; none for
+    an IPv6 address, which that kill has no form for."""
+    found = REAL_IPV4.fullmatch(real)
+    if not found:
+        return []
+    proto, host, port = found.groups()
+    try:
+        host = str(ipaddress.IPv4Address(host))
+    except ValueError:
+        return []
+    if not 0 < int(port) < 65536:
+        return []
+    return ['%s:%s:%d' % (p, host, int(port)) for p in ([proto] if proto else ['udp', 'tcp'])]
+
+
+def by_name(cn):
+    """A common name as OpenVPN's management command line takes one parameter (options_parse.c,
+    parse_line()): in double quotes, a backslash or a double quote in it escaped. None for a name its kill
+    would read as another - one with a colon, at which man_kill() splits it, or longer than the CN_BYTES
+    it keeps - and for one that may not go into a command at all."""
+    if not printable(cn) or ':' in cn or len(cn.encode('utf-8')) > CN_BYTES:
+        return None
+    return '"%s"' % cn.replace('\\', '\\\\').replace('"', '\\"')
+
+
+def clients_of(instance):
+    """(the clients the server instance lists now, None) - [] where the instance is not running - or
+    (None, why) when that cannot be read."""
+    data = parse(configctl('openvpn', 'connections', 'client,server'))
+    if not isinstance(data, dict):
+        return None, 'OpenVPN\'s sessions could not be read'
+    servers = data.get('server') if isinstance(data.get('server'), dict) else {}
+    inst = servers.get(instance)
+    if not isinstance(inst, dict):
+        return [], None
+    if inst.get('status') == 'failed':
+        return None, 'the instance did not answer'
+    return [c for c in inst.get('client_list') or [] if isinstance(c, dict)], None
+
+
+def kill(instance, victim):
+    """OPNsense's own `openvpn kill`: (its status, how many clients OpenVPN said it ended)."""
+    answer = parse(configctl('openvpn', 'kill', instance, victim))
+    if not isinstance(answer, dict):
+        return None, 0
+    clients = answer.get('clients')
+    return answer.get('status'), clients if isinstance(clients, int) and clients >= 0 else 0
+
+
 def openvpn(instance, real):
     if not INSTANCE.fullmatch(instance) or not REAL.fullmatch(real):
         return {'status': 'refused', 'why': 'not a client OpenVPN lists'}
-    data = parse(configctl('openvpn', 'connections', 'client,server'))
-    servers = data.get('server') if isinstance(data, dict) and isinstance(data.get('server'), dict) else None
-    if servers is None:
-        return {'status': 'failed', 'why': 'OpenVPN\'s sessions could not be read'}
-    inst = servers.get(instance)
-    clients = inst.get('client_list') if isinstance(inst, dict) else None
-    found = next((c for c in clients or [] if isinstance(c, dict) and text(c.get('real_address')) == real), None)
+    clients, why = clients_of(instance)
+    if clients is None:
+        return {'status': 'failed', 'why': why}
+    found = next((c for c in clients if text(c.get('real_address')) == real), None)
     if found is None:
         return {'status': 'gone'}
-    answer = parse(configctl('openvpn', 'kill', instance, real))
-    status = answer.get('status') if isinstance(answer, dict) else None
-    cn = text(found.get('common_name'))
-    if status == 'not_found' and printable(cn):
-        # as OPNsense's Connection Status page: by the common name where OpenVPN does not take the address
-        answer = parse(configctl('openvpn', 'kill', instance, cn))
-        status = answer.get('status') if isinstance(answer, dict) else None
-    if status == 'killed':
-        say('Who Is Online: the OpenVPN client at %s disconnected (instance %s)' % (real, instance))
-        return {'status': 'disconnected'}
-    if status in ('not_found', 'server_not_found'):
+    where = 'the OpenVPN client at %s (instance %s)' % (real, instance)
+    status = 'not_found'
+    for victim in by_address(real):
+        status, ended = kill(instance, victim)
+        if status == 'killed':
+            say('Who Is Online: %s disconnected, by its real address' % where)
+            return {'status': 'disconnected', 'by': 'address', 'clients': ended}
+        if status != 'not_found':
+            break
+    if status == 'not_found':
+        cn = text(found.get('common_name'))
+        sharing = sum(1 for c in clients if text(c.get('common_name')) == cn)
+        if sharing > 1:
+            say('Who Is Online: %s not disconnected: OpenVPN finds it only by its common name, which %d clients '
+                'of the instance share' % (where, sharing))
+            return {'status': 'refused', 'why': 'shared', 'clients': sharing}
+        victim = by_name(cn)
+        if victim is None:
+            say('Who Is Online: %s not disconnected: OpenVPN finds it only by its common name, which its kill '
+                'cannot take' % where)
+            return {'status': 'refused', 'why': 'name'}
+        status, ended = kill(instance, victim)
+        if status == 'killed':
+            say('Who Is Online: %s disconnected, by its common name: %d client(s) ended' % (where, ended))
+            return {'status': 'disconnected', 'by': 'name', 'clients': ended}
+    # Nothing ended: gone only where the instance no longer lists the client.
+    after, _ = clients_of(instance)
+    if after is not None and not any(text(c.get('real_address')) == real for c in after):
         return {'status': 'gone'}
-    return {'status': 'failed', 'why': 'OpenVPN did not answer the kill'}
+    say('Who Is Online: %s not disconnected: OpenVPN %s' % (
+        where, 'did not answer the kill' if status not in ('not_found', 'server_not_found') else 'ended nothing'))
+    return {'status': 'failed', 'why': 'OpenVPN did not end it' if status in ('not_found', 'server_not_found')
+            else 'OpenVPN did not answer the kill'}
 
 
 def main(argv):

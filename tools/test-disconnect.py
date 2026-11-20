@@ -10,23 +10,35 @@ os-blocklists' and os-quota's tests have it, which drops and hands back by the `
 asks of each connection's ends, and can raise, be slow, or be stuck in its driver. Every call, the
 stand-ins' and configctl's, goes into one list in the order it was made.
 
+OpenVPN answers as OpenVPN 2.7.9 behind OPNsense's kill_session.py: a stand-in of its management
+`kill` that reads the command line as options_parse.c's parse_line() does, splits the victim at its
+colons as manage.c's man_kill() does, ends one client by an IPv4 address of its socket's protocol as
+multi.c's management_callback_kill_by_addr() matches one - never an IPv6 address, nor an IPv4 one that
+a socket of both families keeps as IPv6 - and every client of a common name as
+management_callback_kill_by_cn() does; kill_session.py's own reading of the answer on top.
+
 What is checked: a portal session disconnected by the portal's own action with the reason its own page
 gives; with os-xgs-npu its connections dropped in hardware first, with every address the session has, and
 handed back once the zone's table holds none of them - a roaming address waited for, one still there
 after the wait not handed back and named; nothing in hardware without os-xgs-npu, without hwdrop.py, or
 for OpenVPN; hwdrop failing, slow or stuck never holding the disconnect up past its deadline, and no
 second step started beside one still running; a session that is gone, in another zone, or gone in
-between, and a portal that does not answer - the drop handed back at once; an OpenVPN client killed by its
-real address, by its common name where OpenVPN does not take the address, as OPNsense's own page does;
-anything that is not a session the service lists refused before anything is asked; one JSON answer and
-exit 0 whatever happens; no signal handler and no timer.
+between, and a portal that does not answer - the drop handed back at once; an OpenVPN client ended by its
+real address in the form 2.7 takes (`udp:` or `tcp:`, by the protocol it is listed with), and by its common
+name only where that finds nothing and no other client of the instance has the name - quoted, so a name
+with a space is that name - never a name OpenVPN would read as another, never several clients for one row,
+and `gone` only where the instance no longer lists the client; anything that is not a session the service
+lists refused before anything is asked; one JSON answer and exit 0 whatever happens; no signal handler and
+no timer.
 
     python3 tools/test-disconnect.py"""
 import contextlib
 import importlib.util
 import io
+import ipaddress
 import json
 import os
+import re
 import shutil
 import signal
 import sys
@@ -118,6 +130,167 @@ TABLE = [
 '''
 
 
+def space(ch):
+    return ch == '\0' or ch in ' \t\n\v\f\r'
+
+
+def parse_line(line):
+    """OpenVPN 2.7.9's options_parse.c parse_line(), as manage.c runs it on each command line: parameters
+    split at white space, "..." and '...' taken whole, a backslash escaping a backslash, a double quote or
+    a space outside '...' (any other escape refuses the line), and the rest of the line a comment from a #
+    or ; that starts a parameter."""
+    params, parm, state, backslash = [], '', 'initial', False
+    for ch in line + '\0':
+        out = ''
+        if not backslash and ch == '\\' and state != 'squoted':
+            backslash = True
+            continue
+        if state == 'initial':
+            if not space(ch):
+                if ch in ';#':
+                    break
+                if not backslash and ch == '"':
+                    state = 'quoted'
+                elif not backslash and ch == "'":
+                    state = 'squoted'
+                else:
+                    out, state = ch, 'unquoted'
+        elif state == 'unquoted':
+            if not backslash and space(ch):
+                state = 'done'
+            else:
+                out = ch
+        elif state == 'quoted':
+            if not backslash and ch == '"':
+                state = 'done'
+            else:
+                out = ch
+        elif state == 'squoted':
+            if ch == "'":
+                state = 'done'
+            else:
+                out = ch
+        if state == 'done':
+            params.append(parm)
+            parm, state = '', 'initial'
+        if backslash and out and not (out in '\\"' or space(out)):
+            return []
+        backslash = False
+        if out and out != '\0':
+            parm += out
+    return params
+
+
+class Ovpn27:
+    """OpenVPN 2.7.9's server instances behind OPNsense's `openvpn connections` and `openvpn kill`.
+
+    A client is kept as OpenVPN keeps it (multi.c's mi->real): its socket's protocol, and its address as
+    IPv4 only where the socket is IPv4's - one of a socket of both families, or IPv6, is not IPv4 to the
+    kill. Its real address is listed as mroute_addr_print() prints that: `udp4:`, `udp6:`, `tcp4-server:`
+    (`aliases` keeps one listed otherwise as the listed form it stands for). `kill <victim>` is
+    kill_session.py's line, read by parse_line() and man_kill(), and its answer read as kill_session.py
+    reads it. `deaf` clients are listed and not found by the kill; `gone_later` ones too, and gone from the
+    listings after the first; `unlisted` ones (common name, real address) the instance has and the listing
+    does not show, as one that connected in between. `stopped`: the instance's socket goes after the first
+    listing."""
+
+    REAL = re.compile(r'(udp|tcp)([46])(?:-server)?:(?:\[([0-9a-f:]+)\]|([0-9.]+)):([0-9]+)')
+
+    def __init__(self, listing, deaf=(), gone_later=(), unlisted=(), aliases=None):
+        self.data = json.loads(listing)
+        self.sent = []
+        self.killed = set()
+        self.gone_later = set(gone_later)
+        self.stopped = False
+        self.calls = 0
+        self.clients = {}
+        aliases = aliases or {}
+        for iid, inst in (self.data.get('server') or {}).items():
+            for c in inst.get('client_list') or []:
+                if c['real_address'] not in set(deaf) | self.gone_later:
+                    self.clients.setdefault(iid, []).append(
+                        self.kept(c['common_name'], aliases.get(c['real_address'], c['real_address']), c['real_address']))
+            if iid == INSTANCE:
+                for cn, real in unlisted:
+                    self.clients.setdefault(iid, []).append(self.kept(cn, real, real))
+
+    def kept(self, cn, real, listed):
+        proto, family, v6, v4, port = self.REAL.fullmatch(real).groups()
+        return {'cn': cn, 'real': listed, 'proto': proto, 'v4': v4 if family == '4' else None, 'port': int(port)}
+
+    def listing(self):
+        """What `openvpn connections client,server` answers now: the clients killed gone, and from the
+        second listing on those gone in between - and the instance, where its socket went."""
+        self.calls += 1
+        data = json.loads(json.dumps(self.data))
+        servers = data.get('server') or {}
+        if self.stopped and self.calls > 1:
+            servers.pop(INSTANCE, None)
+        for inst in servers.values():
+            if 'client_list' in inst:
+                inst['client_list'] = [c for c in inst['client_list'] if c['real_address'] not in self.killed
+                                       and not (self.calls > 1 and c['real_address'] in self.gone_later)]
+        return data
+
+    def man_kill(self, iid, victim):
+        rest, parts = victim, []
+        for _ in range(3):
+            head, _, rest = rest.partition(':')
+            parts.append(head[:127])
+        p1, p2, p3 = parts
+        clients = self.clients.get(iid, [])
+        if p1 and p2 and p3:
+            try:
+                addr = str(ipaddress.IPv4Address(p2))
+            except ValueError:
+                return 'ERROR: error parsing IP address: %s' % p2
+            port = int(p3) if p3.isdigit() else 0
+            proto = p1 if p1 in ('udp', 'tcp') else None
+            if not 0 < port <= 65535 or proto is None:
+                return 'ERROR: port number or protocol out of range: %s %s' % (p3, p1)
+            hit = [c for c in clients if c['proto'] == proto and c['v4'] == addr and c['port'] == port]
+            if not hit:
+                return 'ERROR: client at address %s:%s:%d not found' % (proto, addr, port)
+            self.end(iid, hit)
+            return 'SUCCESS: %d client(s) at address %s:%s:%d killed' % (len(hit), proto, addr, port)
+        if p1:
+            hit = [c for c in clients if c['cn'] == p1]
+            if not hit:
+                return "ERROR: common name '%s' not found" % p1
+            self.end(iid, hit)
+            return "SUCCESS: common name '%s' found, %d client(s) killed" % (p1, len(hit))
+        return 'ERROR: kill parse'
+
+    def end(self, iid, hit):
+        self.clients[iid] = [c for c in self.clients.get(iid, []) if c not in hit]
+        self.killed.update(c['real'] for c in hit)
+
+    def kill(self, iid, session_id):
+        """kill_session.py: its line to the instance's socket, and its reading of the answer."""
+        inst = (self.data.get('server') or {}).get(iid)
+        if not isinstance(inst, dict) or (self.stopped and iid == INSTANCE):
+            return {'status': 'server_not_found'}
+        if inst.get('status') == 'failed':
+            return None
+        line = 'kill %s' % session_id
+        self.sent.append(line)
+        params = parse_line(line)
+        if len(params) < 2:
+            res = "ERROR: the 'kill' command requires 1 parameter"
+        else:
+            res = self.man_kill(iid, params[1])
+        if 'SUCCESS:' in res:
+            clients = 0
+            for tmp in res.strip().split('\n')[-1].split():
+                if tmp.isdigit():
+                    clients = int(tmp)
+            return {'status': 'killed', 'clients': clients}
+        return {'status': 'not_found'}
+
+    def left(self, iid=None):
+        return sorted(c['real'] for c in self.clients.get(iid or INSTANCE, []))
+
+
 class Box:
     def __init__(self, tmp, xgs=True, hwdrop=True, release=True):
         self.tmp = tmp
@@ -137,10 +310,10 @@ class Box:
                                                                  if c['zoneid'] == 0]),
             ('captiveportal', 'list_clients', '1'): json.dumps([c for c in json.loads(fixture('portal-list-clients.json'))
                                                                  if c['zoneid'] == 1]),
-            ('openvpn', 'connections', 'client,server'): fixture('openvpn-connections.json'),
         }
         self.disconnected = {}      # the portal's answer, by session
-        self.kills = {}             # OpenVPN's answer, by what is killed
+        self.ovpn = Ovpn27(fixture('openvpn-connections.json'))
+        self.kills = {}             # an answer of `openvpn kill` other than the stand-in's, by what is killed
         self.tables = []            # what the zone's table holds, look by look; the last one stays
         self.calls = []
         dc.XGS = self.xgs
@@ -178,7 +351,12 @@ class Box:
             found = self.disconnected.get(args[2])
             return found if found is not None else json.dumps({'terminateCause': 'UNKNOWN'})
         if args[:2] == ('openvpn', 'kill'):
-            return self.kills.get(args[3], json.dumps({'status': 'not_found'}))
+            if args[3] in self.kills:
+                return self.kills[args[3]]
+            answer = self.ovpn.kill(args[2], args[3])
+            return json.dumps(answer) if answer is not None else 'Execute error'
+        if args == ('openvpn', 'connections', 'client,server') and args not in self.answers:
+            return json.dumps(self.ovpn.listing())
         return self.answers.get(args)
 
     def in_table(self, zone):
@@ -348,47 +526,147 @@ try:
         check('refused before anything is asked: zone %r, session %r' % (zone, session), (out['status'], box.events()),
               ('refused', []))
 
-    # --- OpenVPN: never in hardware ----------------------------------------------------------------------
+    # --- OpenVPN 2.7: never in hardware --------------------------------------------------------------------
+
+    DAVE, ERIN = 'udp4:203.0.113.7:51234', 'udp6:[2001:db8:4::44]:1194'
+
+    def listing(*clients):
+        """`openvpn connections`' answer, INSTANCE's clients these (common name, real address)."""
+        data = json.loads(fixture('openvpn-connections.json'))
+        base = data['server'][INSTANCE]['client_list'][0]
+        data['server'][INSTANCE]['client_list'] = [dict(base, common_name=cn, real_address=real) for cn, real in clients]
+        return json.dumps(data)
+
+    def kills(box):
+        return [e.split(' ', 4)[4] for e in box.events() if e.startswith('configctl openvpn kill ')]
+
+    check('the stand-in reads the build\'s first victim as 2.7 does: <address>:<port> is the common name '
+          '"203.0.113.7", not found', Ovpn27(fixture('openvpn-connections.json')).kill(INSTANCE, '203.0.113.7:51234'),
+          {'status': 'not_found'})
+    check('and the real address as 2.7 lists it, udp4:..., is a protocol its kill does not know',
+          Ovpn27(fixture('openvpn-connections.json')).man_kill(INSTANCE, DAVE),
+          'ERROR: port number or protocol out of range: 51234 udp4')
 
     box = Box(tmp)
-    box.kills['203.0.113.7:51234'] = json.dumps({'status': 'killed', 'clients': 1})
-    status, out = run('openvpn', INSTANCE, '203.0.113.7:51234')
-    check('an OpenVPN client: killed by its real address on its own instance; nothing in hardware',
-          (out, box.events()), ({'status': 'disconnected'},
-                                ['configctl openvpn connections client,server',
-                                 'configctl openvpn kill %s 203.0.113.7:51234' % INSTANCE]))
-    check('the system log', box.logged, ['Who Is Online: the OpenVPN client at 203.0.113.7:51234 disconnected (instance %s)'
-                                         % INSTANCE])
+    status, out = run('openvpn', INSTANCE, DAVE)
+    check('a client listed as udp4: ended by its real address in the form 2.7 takes, udp:<IPv4>:<port>; nothing '
+          'in hardware', (out, box.events()),
+          ({'status': 'disconnected', 'by': 'address', 'clients': 1},
+           ['configctl openvpn connections client,server', 'configctl openvpn kill %s udp:203.0.113.7:51234' % INSTANCE]))
+    check('that client alone ended: the instance\'s other client still there', box.ovpn.left(), [ERIN])
+    check('the system log: the client, its instance, how it was ended', box.logged,
+          ['Who Is Online: the OpenVPN client at %s (instance %s) disconnected, by its real address' % (DAVE, INSTANCE)])
+
     box = Box(tmp)
-    box.kills['dave-laptop'] = json.dumps({'status': 'killed', 'clients': 1})
-    status, out = run('openvpn', INSTANCE, '203.0.113.7:51234')
-    check('OpenVPN not taking the address: by the common name it listed, as OPNsense\'s page does',
-          (out, box.events()[-1]), ({'status': 'disconnected'}, 'configctl openvpn kill %s dave-laptop' % INSTANCE))
+    box.ovpn = Ovpn27(listing(('tcp-user', 'tcp4-server:203.0.113.9:40000'), ('erin-phone', ERIN)))
+    status, out = run('openvpn', INSTANCE, 'tcp4-server:203.0.113.9:40000')
+    check('a client of a TCP instance: tcp:<IPv4>:<port>', (out['status'], out['by'], kills(box)),
+          ('disconnected', 'address', ['tcp:203.0.113.9:40000']))
     box = Box(tmp)
-    status, out = run('openvpn', INSTANCE, '203.0.113.7:51234')
-    check('found by neither: gone', (out, len([e for e in box.events() if ' kill ' in e])), ({'status': 'gone'}, 2))
+    box.ovpn = Ovpn27(listing(('tcp-user', '203.0.113.9:40000')),
+                      aliases={'203.0.113.9:40000': 'tcp4-server:203.0.113.9:40000'})
+    status, out = run('openvpn', INSTANCE, '203.0.113.9:40000')
+    check('a real address listed with no protocol: udp: first, then tcp:', (out['status'], out['by'], kills(box)),
+          ('disconnected', 'address', ['udp:203.0.113.9:40000', 'tcp:203.0.113.9:40000']))
+
     box = Box(tmp)
-    box.kills['203.0.113.7:51234'] = json.dumps({'status': 'server_not_found'})
-    status, out = run('openvpn', INSTANCE, '203.0.113.7:51234')
-    check('its instance gone: gone', out, {'status': 'gone'})
+    box.ovpn = Ovpn27(listing(('dave-laptop', 'udp6:203.0.113.7:51234'), ('erin-phone', ERIN)))
+    status, out = run('openvpn', INSTANCE, 'udp6:203.0.113.7:51234')
+    check('an IPv4 client of a socket of both families (udp6:, kept as IPv6): the address finds nothing; its '
+          'common name, which no other client has, quoted', (out, kills(box), box.ovpn.left()),
+          ({'status': 'disconnected', 'by': 'name', 'clients': 1}, ['udp:203.0.113.7:51234', '"dave-laptop"'], [ERIN]))
+    check('the system log: by its common name, how many were ended', box.logged[-1],
+          'Who Is Online: the OpenVPN client at udp6:203.0.113.7:51234 (instance %s) disconnected, by its common name: '
+          '1 client(s) ended' % INSTANCE)
     box = Box(tmp)
-    box.kills['203.0.113.7:51234'] = 'Execute error'
-    status, out = run('openvpn', INSTANCE, '203.0.113.7:51234')
-    check('OpenVPN not answering: failed', out['status'], 'failed')
+    status, out = run('openvpn', INSTANCE, ERIN)
+    check('an IPv6 client: no address form at all, by its own common name', (out, kills(box), box.ovpn.left()),
+          ({'status': 'disconnected', 'by': 'name', 'clients': 1}, ['"erin-phone"'], [DAVE]))
+
+    shared = ('office', 'udp4:203.0.113.7:51234'), ('office', 'udp6:[2001:db8:4::45]:1194')
     box = Box(tmp)
-    status, out = run('openvpn', INSTANCE, '203.0.113.8:51234')
+    box.ovpn = Ovpn27(listing(*shared))
+    status, out = run('openvpn', INSTANCE, 'udp4:203.0.113.7:51234')
+    check('a certificate two clients share (duplicate-cn): the one with an IPv4 address ended by its address alone',
+          (out['status'], out['by'], box.ovpn.left()), ('disconnected', 'address', ['udp6:[2001:db8:4::45]:1194']))
+    box = Box(tmp)
+    box.ovpn = Ovpn27(listing(*shared))
+    status, out = run('openvpn', INSTANCE, 'udp6:[2001:db8:4::45]:1194')
+    check('the one OpenVPN finds only by the name: refused, how many share it said; nobody ended, no name sent',
+          (out, kills(box), box.ovpn.left()),
+          ({'status': 'refused', 'why': 'shared', 'clients': 2}, [], ['udp4:203.0.113.7:51234', 'udp6:[2001:db8:4::45]:1194']))
+    check('the system log says why', box.logged[-1],
+          'Who Is Online: the OpenVPN client at udp6:[2001:db8:4::45]:1194 (instance %s) not disconnected: OpenVPN finds '
+          'it only by its common name, which 2 clients of the instance share' % INSTANCE)
+
+    box = Box(tmp)
+    box.ovpn = Ovpn27(listing(('Sales Laptop', 'udp6:[2001:db8:4::46]:1194'), ('Sales', 'udp6:[2001:db8:4::47]:1194')))
+    check('the name unquoted, as OPNsense\'s own page sends it: OpenVPN takes "Sales" and ends that other client',
+          (Ovpn27(listing(('Sales Laptop', 'udp6:[2001:db8:4::46]:1194'), ('Sales', 'udp6:[2001:db8:4::47]:1194')))
+           .kill(INSTANCE, 'Sales Laptop')), {'status': 'killed', 'clients': 1})
+    status, out = run('openvpn', INSTANCE, 'udp6:[2001:db8:4::46]:1194')
+    check('a common name with a space: sent in double quotes, so that client and no other is ended',
+          (out['status'], kills(box), box.ovpn.left()),
+          ('disconnected', ['"Sales Laptop"'], ['udp6:[2001:db8:4::47]:1194']))
+    odd = '#2 "Bob\'s" \\ tablet'
+    box = Box(tmp)
+    box.ovpn = Ovpn27(listing((odd, ERIN), ('#2', DAVE)))
+    status, out = run('openvpn', INSTANCE, ERIN)
+    check('a name led by # with quotes and a backslash: escaped, read back by OpenVPN as that name',
+          (out['status'], kills(box), box.ovpn.left()), ('disconnected', ['"#2 \\"Bob\'s\\" \\\\ tablet"'], [DAVE]))
+    for name, what in (('lab:1', 'a colon, at which OpenVPN would split it'), ('x' * 128, 'longer than the 127 bytes OpenVPN keeps'),
+                       ('dave\nkill all', 'a line break'), ('', 'none at all')):
+        box = Box(tmp)
+        box.ovpn = Ovpn27(listing((name, ERIN), ('lab', DAVE)))
+        status, out = run('openvpn', INSTANCE, ERIN)
+        check('a common name with %s: never sent, refused, nobody ended' % what, (out, kills(box), len(box.ovpn.left())),
+              ({'status': 'refused', 'why': 'name'}, [], 2))
+
+    box = Box(tmp)
+    box.ovpn = Ovpn27(listing(('office', 'udp6:[2001:db8:4::45]:1194')), unlisted=[('office', 'udp6:[2001:db8:4::48]:1194')])
+    status, out = run('openvpn', INSTANCE, 'udp6:[2001:db8:4::45]:1194')
+    check('a second client of the name come in between the listing and the kill: what OpenVPN ended, said',
+          (out, box.logged[-1].endswith('by its common name: 2 client(s) ended')),
+          ({'status': 'disconnected', 'by': 'name', 'clients': 2}, True))
+
+    box = Box(tmp)
+    box.ovpn = Ovpn27(fixture('openvpn-connections.json'), deaf=[ERIN])
+    status, out = run('openvpn', INSTANCE, ERIN)
+    check('nothing ended and the client still listed: failed, never gone', (out, kills(box)),
+          ({'status': 'failed', 'why': 'OpenVPN did not end it'}, ['"erin-phone"']))
+    box = Box(tmp)
+    box.ovpn = Ovpn27(fixture('openvpn-connections.json'), gone_later=[ERIN])
+    status, out = run('openvpn', INSTANCE, ERIN)
+    check('nothing ended, and the instance no longer lists it: gone', out, {'status': 'gone'})
+    box = Box(tmp)
+    box.ovpn.stopped = True
+    status, out = run('openvpn', INSTANCE, DAVE)
+    check('the instance\'s socket gone (server_not_found), the instance no longer listed: gone, no name tried',
+          (out, kills(box)), ({'status': 'gone'}, ['udp:203.0.113.7:51234']))
+    box = Box(tmp)
+    box.kills['udp:203.0.113.7:51234'] = 'Execute error'
+    status, out = run('openvpn', INSTANCE, DAVE)
+    check('OpenVPN not answering the kill: failed, the client still there', (out, box.ovpn.left()),
+          ({'status': 'failed', 'why': 'OpenVPN did not answer the kill'}, [DAVE, ERIN]))
+    box = Box(tmp)
+    status, out = run('openvpn', INSTANCE, 'udp4:203.0.113.8:51234')
     check('a client the instance does not list: gone, nothing killed', (out, box.events()),
           ({'status': 'gone'}, ['configctl openvpn connections client,server']))
-    status, out = run('openvpn', '1', '203.0.113.7:51234')
-    check('an instance whose socket failed: gone', out, {'status': 'gone'})
-    odd = json.loads(fixture('openvpn-connections.json'))
-    odd['server'][INSTANCE]['client_list'][0]['common_name'] = 'dave\nkill all'
     box = Box(tmp)
-    box.answers[('openvpn', 'connections', 'client,server')] = json.dumps(odd)
-    status, out = run('openvpn', INSTANCE, '203.0.113.7:51234')
-    check('a common name with a line break: never sent, no second kill', len([e for e in box.events() if ' kill ' in e]), 1)
-    for instance, real in (('a b', '203.0.113.7:51234'), (INSTANCE, '203.0.113.7:51234 kill'), (INSTANCE, 'x"y'),
-                           (INSTANCE, '203.0.113.7:1\nkill 2'), (INSTANCE + ';', '203.0.113.7:51234'), (INSTANCE, '')):
+    status, out = run('openvpn', '1', 'udp4:203.0.113.7:51234')
+    check('an instance whose socket did not answer the listing: failed, not gone, nothing killed', (out, kills(box)),
+          ({'status': 'failed', 'why': 'the instance did not answer'}, []))
+    box = Box(tmp)
+    box.answers[('openvpn', 'connections', 'client,server')] = '{}'
+    status, out = run('openvpn', INSTANCE, DAVE)
+    check('no instance runs at all ({}): gone', out, {'status': 'gone'})
+    box = Box(tmp)
+    box.answers[('openvpn', 'connections', 'client,server')] = 'Execute error'
+    status, out = run('openvpn', INSTANCE, DAVE)
+    check('OpenVPN\'s sessions unreadable: failed, nothing killed', (out, kills(box)),
+          ({'status': 'failed', 'why': 'OpenVPN\'s sessions could not be read'}, []))
+    for instance, real in (('a b', DAVE), (INSTANCE, DAVE + ' kill'), (INSTANCE, 'x"y'),
+                           (INSTANCE, 'udp4:203.0.113.7:1\nkill 2'), (INSTANCE + ';', DAVE), (INSTANCE, '')):
         box = Box(tmp)
         status, out = run('openvpn', instance, real)
         check('refused before anything is asked: %r %r' % (instance, real), (out['status'], box.events()), ('refused', []))

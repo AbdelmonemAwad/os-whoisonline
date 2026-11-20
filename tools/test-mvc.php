@@ -375,7 +375,7 @@ namespace {
     $dave = row($out['rows'], 'openvpn', 0);
     check('an OpenVPN client: its instance\'s description, the page\'s search by its real address, Disconnect',
         [$dave['user'], $dave['where_name'], $dave['link'], $dave['can_disconnect']],
-        ['dave', 'Road warriors', '/ui/openvpn/status#search=203.0.113.7%3A51234', true]);
+        ['dave', 'Road warriors', '/ui/openvpn/status#search=udp4%3A203.0.113.7%3A51234', true]);
     $ike = array_values(array_filter($out['rows'], function ($r) {
         return $r['service'] === 'ipsec';
     }));
@@ -492,9 +492,9 @@ namespace {
     check('a portal session: through the plugin\'s configd action, with its service, zone and id',
         [$out, Backend::$asked], [['status' => 'disconnected', 'dropped' => 2, 'released' => 2, 'left' => 0],
             [['whoisonline disconnect', ['portal', '0', 'fXoDd0Y3NqMmkrPkDAqguQ==']]]]);
-    $out = disconnect('all', ['service' => 'openvpn', 'where' => 'f4c2b6a0-3d1e-4c5b-9a8f-0e1d2c3b4a59', 'id' => '203.0.113.7:51234']);
+    $out = disconnect('all', ['service' => 'openvpn', 'where' => 'f4c2b6a0-3d1e-4c5b-9a8f-0e1d2c3b4a59', 'id' => 'udp4:203.0.113.7:51234']);
     check('an OpenVPN client: the same', Backend::$asked,
-        [['whoisonline disconnect', ['openvpn', 'f4c2b6a0-3d1e-4c5b-9a8f-0e1d2c3b4a59', '203.0.113.7:51234']]]);
+        [['whoisonline disconnect', ['openvpn', 'f4c2b6a0-3d1e-4c5b-9a8f-0e1d2c3b4a59', 'udp4:203.0.113.7:51234']]]);
     $out = disconnect('all', ['service' => 'portal', 'where' => '0', 'id' => 'fXoDd0Y3NqMmkrPkDAqguQ=='], false);
     check('not a POST: failed, nothing asked', [$out, Backend::$asked], [['status' => 'failed'], []]);
     foreach ([
@@ -505,14 +505,14 @@ namespace {
         ['root', 'portal', '0; reboot', 'fXoDd0Y3NqMmkrPkDAqguQ==', 'a zone that is no number'],
         ['root', 'portal', '0', "fXoD'd0", 'a session id with a quote'],
         ['root', 'portal', '0', "fXoDd0Y3NqMmkrPkDAqguQ==\n", 'a session id with a line break'],
-        ['root', 'openvpn', 'f4c2b6a0 3d1e', '203.0.113.7:51234', 'an instance with a space'],
-        ['root', 'openvpn', 'f4c2b6a0-3d1e-4c5b-9a8f-0e1d2c3b4a59', '203.0.113.7:51234 all', 'an address with a space'],
+        ['root', 'openvpn', 'f4c2b6a0 3d1e', 'udp4:203.0.113.7:51234', 'an instance with a space'],
+        ['root', 'openvpn', 'f4c2b6a0-3d1e-4c5b-9a8f-0e1d2c3b4a59', 'udp4:203.0.113.7:51234 all', 'an address with a space'],
         ['root', 'telnet', '0', '1', 'a service that is none of these'],
     ] as [$user, $service, $where, $id, $what]) {
         $out = disconnect($user, ['service' => $service, 'where' => $where, 'id' => $id]);
         check('refused, nothing asked: ' . $what, [$out, Backend::$asked], [['status' => 'refused'], []]);
     }
-    $out = disconnect('vpn', ['service' => 'openvpn', 'where' => 'f4c2b6a0-3d1e-4c5b-9a8f-0e1d2c3b4a59', 'id' => '203.0.113.7:51234']);
+    $out = disconnect('vpn', ['service' => 'openvpn', 'where' => 'f4c2b6a0-3d1e-4c5b-9a8f-0e1d2c3b4a59', 'id' => 'udp4:203.0.113.7:51234']);
     check('OpenVPN\'s Disconnect for a user with OpenVPN\'s privilege', count(Backend::$asked), 1);
     Backend::$answers['whoisonline disconnect'] = json_encode(['status' => 'exploded', 'dropped' => '<b>', 'left' => ['a', 'b']]);
     $out = disconnect('all', ['service' => 'portal', 'where' => '0', 'id' => 'fXoDd0Y3NqMmkrPkDAqguQ==']);
