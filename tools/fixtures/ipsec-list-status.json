@@ -1,0 +1,147 @@
+{
+ "3c8f1a2b-9d4e-4f6a-8b7c-1d2e3f4a5b6c": {
+  "local-addrs": "192.0.2.1",
+  "remote-addrs": "0.0.0.0/0,::/0",
+  "children": {
+   "3c8f1a2b-child": {
+    "mode": "TUNNEL",
+    "local-ts": [
+     "0.0.0.0/0"
+    ],
+    "remote-ts": [
+     "dynamic"
+    ]
+   }
+  },
+  "local-id": "fw.example.org",
+  "remote-id": "",
+  "version": "IKEv2",
+  "routed": true,
+  "local-class": "public key",
+  "remote-class": "EAP",
+  "sas": [
+   {
+    "uniqueid": "5",
+    "version": "2",
+    "state": "ESTABLISHED",
+    "local-host": "192.0.2.1",
+    "local-port": "4500",
+    "local-id": "fw.example.org",
+    "remote-host": "198.51.100.61",
+    "remote-port": "4500",
+    "remote-id": "198.51.100.61",
+    "remote-eap-id": "frank",
+    "initiator-spi": "a1b2c3d4e5f60718",
+    "responder-spi": "1827364554637281",
+    "encr-alg": "AES_GCM_16",
+    "encr-keysize": "256",
+    "prf-alg": "PRF_HMAC_SHA2_256",
+    "dh-group": "ECP_256",
+    "established": "80",
+    "rekey-time": "13000",
+    "remote-vips": [
+     "10.0.0.100"
+    ],
+    "child-sas": {
+     "3c8f1a2b-child-7": {
+      "name": "3c8f1a2b-child",
+      "uniqueid": "7",
+      "reqid": "1",
+      "state": "INSTALLED",
+      "mode": "TUNNEL",
+      "protocol": "ESP",
+      "bytes-in": "1218080",
+      "packets-in": "30449",
+      "bytes-out": "197787764",
+      "packets-out": "22111",
+      "install-time": "80",
+      "local-ts": [
+       "0.0.0.0/0"
+      ],
+      "remote-ts": [
+       "10.0.0.100/32"
+      ]
+     }
+    }
+   },
+   {
+    "uniqueid": "6",
+    "version": "2",
+    "state": "ESTABLISHED",
+    "local-host": "192.0.2.1",
+    "remote-host": "203.0.113.62",
+    "remote-id": "CN=grace",
+    "remote-xauth-id": "",
+    "established": "3600",
+    "remote-vips": [
+     "10.0.0.101"
+    ],
+    "child-sas": [
+     {
+      "name": "3c8f1a2b-child",
+      "uniqueid": "8",
+      "state": "INSTALLED",
+      "bytes-in": "10",
+      "bytes-out": "20"
+     },
+     {
+      "name": "3c8f1a2b-child",
+      "uniqueid": "9",
+      "state": "INSTALLED",
+      "bytes-in": "5",
+      "bytes-out": "7"
+     }
+    ]
+   },
+   {
+    "uniqueid": "11",
+    "version": "2",
+    "state": "CONNECTING",
+    "local-host": "192.0.2.1",
+    "remote-host": "203.0.113.99",
+    "remote-id": "",
+    "child-sas": {}
+   }
+  ]
+ },
+ "con1": {
+  "local-addrs": "192.0.2.1",
+  "remote-addrs": "203.0.113.80",
+  "children": {},
+  "local-id": "192.0.2.1",
+  "remote-id": "203.0.113.80",
+  "version": "IKEv2",
+  "routed": true,
+  "local-class": "pre-shared key",
+  "remote-class": "pre-shared key",
+  "sas": [
+   {
+    "uniqueid": "3",
+    "state": "ESTABLISHED",
+    "remote-host": "203.0.113.80",
+    "remote-id": "203.0.113.80",
+    "established": "7200",
+    "child-sas": {
+     "con1-000-4": {
+      "name": "con1-000",
+      "state": "INSTALLED",
+      "bytes-in": "502245972",
+      "bytes-out": "2246120"
+     }
+    }
+   }
+  ]
+ },
+ "con2": {
+  "local-addrs": "192.0.2.1",
+  "remote-addrs": "203.0.113.81",
+  "children": {},
+  "local-id": "",
+  "remote-id": "",
+  "version": "IKEv2",
+  "routed": true,
+  "local-class": "",
+  "remote-class": "",
+  "sas": []
+ }
+}

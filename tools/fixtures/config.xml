@@ -1,0 +1,40 @@
+<?xml version="1.0"?>
+<!--
+    SPDX-License-Identifier: BSD-2-Clause
+    Copyright (c) 2026 Abdelmonem Awad <eg2@live.com>
+
+    The part of a configuration the collector reads, in OPNsense 26.7.9's shape: the captive portal's
+    zones - one on (0, Guests) and one off (1, Staff). Every address is a documentation one.
+-->
+<opnsense>
+  <OPNsense>
+    <captiveportal version="1.0.6">
+      <zones>
+        <zone uuid="0b5c7a1e-2f3d-4e6a-9b8c-7d6e5f4a3b2c">
+          <enabled>1</enabled>
+          <zoneid>0</zoneid>
+          <interfaces>opt1</interfaces>
+          <authservers>Local Database</authservers>
+          <idletimeout>0</idletimeout>
+          <hardtimeout>0</hardtimeout>
+          <description>Guests</description>
+        </zone>
+        <zone uuid="9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d">
+          <enabled>0</enabled>
+          <zoneid>1</zoneid>
+          <interfaces>opt2</interfaces>
+          <authservers>Local Database</authservers>
+          <idletimeout>0</idletimeout>
+          <hardtimeout>0</hardtimeout>
+          <description>Staff</description>
+        </zone>
+      </zones>
+    </captiveportal>
+  </OPNsense>
+  <interfaces>
+    <opt1>
+      <ipaddr>192.0.2.1</ipaddr>
+      <subnet>24</subnet>
+    </opt1>
+  </interfaces>
+</opnsense>

@@ -1,0 +1,79 @@
+[
+ {
+  "zoneid": 0,
+  "sessionId": "fXoDd0Y3NqMmkrPkDAqguQ==",
+  "authenticated_via": "Local Database",
+  "userName": "alice",
+  "startTime": 1795011879.2859383,
+  "ipAddress": "192.0.2.10",
+  "macAddress": "02:00:00:00:00:0a",
+  "packets_in": 9663835,
+  "packets_out": 271271,
+  "bytes_in": 14495162811,
+  "bytes_out": 10861661,
+  "last_accessed": 1795012029,
+  "acc_session_timeout": null,
+  "acc_idle_timeout": null,
+  "ipAddresses": [
+   "192.0.2.10"
+  ]
+ },
+ {
+  "zoneid": 0,
+  "sessionId": "l+s0/4l3klp1CfiOVdeXuA==",
+  "authenticated_via": "---ip---",
+  "userName": "",
+  "startTime": 1795010000.5,
+  "ipAddress": "192.0.2.20",
+  "macAddress": "",
+  "packets_in": 0,
+  "packets_out": 0,
+  "bytes_in": 0,
+  "bytes_out": 0,
+  "last_accessed": 1795010000.5,
+  "acc_session_timeout": null,
+  "acc_idle_timeout": null,
+  "ipAddresses": [
+   "192.0.2.20"
+  ]
+ },
+ {
+  "zoneid": 0,
+  "sessionId": "cjf829Okcm/1Oq/AYByHhA==",
+  "authenticated_via": "Local Database",
+  "userName": "bob",
+  "startTime": 1795011000.0,
+  "ipAddress": "2001:db8:10::5",
+  "macAddress": "02:00:00:00:00:0b",
+  "packets_in": 10,
+  "packets_out": 12,
+  "bytes_in": 1500,
+  "bytes_out": 2500,
+  "last_accessed": 1795011900,
+  "acc_session_timeout": 3600,
+  "acc_idle_timeout": null,
+  "ipAddresses": [
+   "2001:db8:10::5",
+   "2001:db8:10::77"
+  ]
+ },
+ {
+  "zoneid": 1,
+  "sessionId": "Pp2BmeUejXdYHXrva3nrSw==",
+  "authenticated_via": "Local Database",
+  "userName": "carol",
+  "startTime": 1795000000.0,
+  "ipAddress": "198.51.100.30",
+  "macAddress": "02:00:00:00:00:0c",
+  "packets_in": 1,
+  "packets_out": 1,
+  "bytes_in": 100,
+  "bytes_out": 200,
+  "last_accessed": 1795000000,
+  "acc_session_timeout": null,
+  "acc_idle_timeout": null,
+  "ipAddresses": [
+   "198.51.100.30"
+  ]
+ }
+]

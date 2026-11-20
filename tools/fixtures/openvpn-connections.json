@@ -1,0 +1,62 @@
+{
+ "server": {
+  "f4c2b6a0-3d1e-4c5b-9a8f-0e1d2c3b4a59": {
+   "socket": "/var/etc/openvpn/instance-f4c2b6a0-3d1e-4c5b-9a8f-0e1d2c3b4a59.sock",
+   "status": "ok",
+   "client_list": [
+    {
+     "common_name": "dave-laptop",
+     "real_address": "203.0.113.7:51234",
+     "virtual_address": "10.0.0.6",
+     "virtual_ipv6_address": "",
+     "bytes_received": "4096000",
+     "bytes_sent": "8192000",
+     "connected_since": "2026-11-18 14:00:00",
+     "connected_since__time_t_": "1795010400",
+     "username": "dave",
+     "client_id": "0",
+     "peer_id": "0",
+     "data_channel_cipher": "AES-256-GCM"
+    },
+    {
+     "common_name": "erin-phone",
+     "real_address": "198.51.100.44:1194",
+     "virtual_address": "",
+     "virtual_ipv6_address": "2001:db8:8::1000",
+     "bytes_received": "1000",
+     "bytes_sent": "2000",
+     "connected_since": "2026-11-18 14:10:00",
+     "connected_since__time_t_": "1795011000",
+     "username": "UNDEF",
+     "client_id": "1",
+     "peer_id": "1",
+     "data_channel_cipher": "AES-256-GCM"
+    }
+   ],
+   "routing_table": [
+    {
+     "virtual_address": "10.0.0.6",
+     "common_name": "dave-laptop",
+     "real_address": "203.0.113.7:51234",
+     "last_ref": "2026-11-18 14:30:00",
+     "last_ref__time_t_": "1795012200"
+    }
+   ]
+  },
+  "1": {
+   "status": "failed",
+   "socket": "/var/etc/openvpn/server1.sock"
+  }
+ },
+ "client": {
+  "7b9e2d14-6a3c-4f8e-b1d0-5c4b3a2f1e0d": {
+   "timestamp": 1795009000,
+   "status": "connected",
+   "virtual_address": "10.0.0.2",
+   "real_address": "192.0.2.200",
+   "socket": "/var/etc/openvpn/instance-7b9e2d14-6a3c-4f8e-b1d0-5c4b3a2f1e0d.sock",
+   "bytes_received": "500",
+   "bytes_sent": "600"
+  }
+ }
+}
