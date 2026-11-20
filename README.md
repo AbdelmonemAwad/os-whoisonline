@@ -64,8 +64,9 @@ One table of everyone connected: captive portal, OpenVPN, IPsec and WireGuard se
   portal's `captiveportal disconnect` with the reason its Sessions page gives, OpenVPN's `openvpn kill` by
   the client's real address, then by its common name where OpenVPN does not take the address, as its
   Connection Status page does. Only for a user who may call that service's own disconnect, only for a
-  session the service lists at that moment, asked first. IPsec has none: its own disconnect ends a whole
-  connection, every road warrior on it; WireGuard has no disconnect at all;
+  session the service lists at that moment, asked first; configd takes it from the web GUI and the
+  administrators only, as it takes OPNsense's own IPsec disconnect. IPsec has none here: its own
+  disconnect ends a whole connection, every road warrior on it; WireGuard has no disconnect at all;
 - **Disconnect, on XGS** - the portal's own disconnect takes the session's address out of the zone's pf
   table and kills its states at once, and one it roamed to at its background process's next round,
   which comes every 5 s; a connection the coprocessor forwards outlives its pf state until os-xgs-npu
@@ -159,10 +160,11 @@ node 24 (pyflakes under Python 3.11):
   user who may see no service; the filter in the grid's request; every value written as text, markup in
   one shown and never run; Disconnect offered only where the API allows it, asked first, sent as the
   session's own, a spinner beside Refresh while it runs, said when it fails; Refresh;
-- **the installation** - `tools/test-install.py`, 30 checks in a temporary root: every file laid down with
+- **the installation** - `tools/test-install.py`, 31 checks in a temporary root: every file laid down with
   its mode and taken away by the removal and by the package's, the menu at XGS 64 or under Reporting,
   nothing copied with a syntax error, nothing run and no state made, the compiled page thrown away and no
-  other page's, nothing done by the package's removal in an upgrade;
+  other page's, configd's Disconnect for the web GUI and the administrators only, nothing done by the
+  package's removal in an upgrade;
 - **the self-update** - `tools/test-self-update.py`, as os-blocklists has it;
 - **the strings** - `tools/check-strings.py`: each of the 58 strings the GUI shows is in `source.json`; 23
   have their Arabic in opnsense-arabic already, the other 35 wait for it there;
