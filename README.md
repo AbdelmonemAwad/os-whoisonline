@@ -5,9 +5,11 @@
 </picture>
 
 <p align="center">
-  <img alt="status: planned" src="https://img.shields.io/badge/status-planned-lightgrey.svg?style=flat-square">
+  <img alt="status: written, not released" src="https://img.shields.io/badge/status-written%2C%20not%20released-lightgrey.svg?style=flat-square">
   <a href="https://github.com/AbdelmonemAwad/os-whoisonline/actions/workflows/checks.yml"><img alt="checks on main" src="https://img.shields.io/github/actions/workflow/status/AbdelmonemAwad/os-whoisonline/checks.yml?branch=main&amp;style=flat-square&amp;label=checks"></a>
   <a href="LICENSE"><img alt="licence: BSD-2-Clause" src="https://img.shields.io/badge/licence-BSD--2--Clause-blue.svg?style=flat-square"></a>
+  <a href="#what-is-tested"><img alt="OPNsense 26.7" src="https://img.shields.io/badge/OPNsense-26.7-d94f00.svg?style=flat-square"></a>
+  <a href="https://github.com/AbdelmonemAwad/opnsense-arabic"><img alt="the page in English and in Arabic" src="https://img.shields.io/badge/GUI-English%20%C2%B7%20Arabic-2da44e.svg?style=flat-square"></a>
   <a href="https://github.com/AbdelmonemAwad/os-xgs-npu"><img alt="part of os-xgs-npu" src="https://img.shields.io/badge/part%20of-os--xgs--npu-9a6700.svg?style=flat-square"></a>
 </p>
 
@@ -15,19 +17,204 @@
 
 One table of everyone connected: captive portal, OpenVPN, IPsec and WireGuard sessions side by side.
 
-> **Planned - nothing here runs yet.** This repository was opened on 2026-11-16 to hold
+> ~~**Planned - nothing here runs yet.** This repository was opened on 2026-11-16 to hold
 > Who Is Online as a plugin of its own. No code has been written or moved into it, and there is no
-> release.
+> release.~~
+>
+> **Written, not released (2026-11-20).** The first part is here: the four services read into one table,
+> each service only for a user who may open its own page, and a Disconnect for a portal session and an
+> OpenVPN client. It has not run on an appliance yet: what was run is under [What is tested](#what-is-tested).
 
-## What it is to do
+<p align="center"><b>Contents:</b> <a href="#what-it-does">What it does</a> &middot; <a href="#what-it-does-not-do">What it does not do</a> &middot; <a href="#limits">Limits</a> &middot; <a href="#not-yet-and-why">Not yet, and why</a> &middot; <a href="#what-is-tested">What is tested</a> &middot; <a href="#installation">Installation</a> &middot; <a href="#updates">Updates</a> &middot; <a href="#where-it-fits">Where it fits</a> &middot; <a href="#licence">Licence</a></p>
 
-- the sessions of four services in one table;
-- user, address, start and traffic for each session;
-- a link from each session to its service's own page.
+## What it does
+
+**Reporting: Who Is Online** (XGS: Who Is Online, order 64, when os-xgs-npu is installed), one page:
+
+- **the sources** - each service as its own page reads it, through the same configd action, so a session
+  here is the one that page shows, read a moment apart:
+
+  | service | the action | what is a row |
+  |---|---|---|
+  | Captive Portal | `captiveportal status`, then `captiveportal list_clients` | a session of a zone that is on, while the portal's service runs - its allowed addresses and MAC addresses too, which the portal keeps as sessions of their own |
+  | OpenVPN | `openvpn connections client,server` | a client of one of this firewall's server instances |
+  | IPsec | `ipsec list status` | an IKE session that is established: a road warrior's users a row each, where VPN: IPsec: Status Overview has one row for their connection |
+  | WireGuard | `wireguard show` | a peer whose last handshake is at most 300 s old, OPNsense's own rule for "online" on VPN: WireGuard: Status |
+
+- **the columns** - the service; what the session runs through (the zone, the instance or the connection,
+  by the name OPNsense's configuration gives it); the user - the portal's login, OpenVPN's user name or
+  else the certificate's common name, IPsec's EAP or XAuth identity or else the remote identity,
+  WireGuard's peer by the name its instance gives its key; the address - the portal client's, OpenVPN's
+  and IPsec's virtual address where one was given, else the address it connects from, WireGuard's
+  endpoint; since when; the traffic in and out; and a link to the service's own page, filtered to the
+  session where that page reads a search from its address (OpenVPN, IPsec);
+- **the traffic** - each service's own count, as its page shows it: the portal's is the client's IP
+  traffic, with what the coprocessor carried where os-xgs-npu's portal overlay runs; OpenVPN's is its
+  encrypted link; IPsec's the session's security associations; WireGuard's the peer's transfer. In is what
+  came from the user or peer, Out what went to it;
+- **the cards** - one for each service: how many are connected through it, or that it is not running (no
+  zone on, its service stopped, no instance, strongSwan not running), or that it could not be read, with
+  the first line of what it said - and the other three read all the same;
+- **who sees what** - the page has a privilege of its own, *Reporting: Who Is Online*. configd reads every
+  service as root, so each service's sessions go only to a user who may open that service's own page,
+  by OPNsense's own `ACL::isPageAccessible()`: Services: Captive Portal, Status: OpenVPN, Status: IPsec,
+  VPN: WireGuard: Status. Of a service the user may not open, the card says so and nothing else - not
+  its state, not its count;
+- **Disconnect** - on a captive portal session and an OpenVPN client, by the service's own action: the
+  portal's `captiveportal disconnect` with the reason its Sessions page gives, OpenVPN's `openvpn kill` by
+  the client's real address, then by its common name where OpenVPN does not take the address, as its
+  Connection Status page does. Only for a user who may call that service's own disconnect, only for a
+  session the service lists at that moment, asked first. IPsec has none: its own disconnect ends a whole
+  connection, every road warrior on it; WireGuard has no disconnect at all;
+- **Disconnect, on XGS** - the portal's own disconnect takes the session's address out of the zone's pf
+  table and kills its states at once, and one it roamed to at its background process's next round,
+  within 5 s; a connection the coprocessor forwards outlives its pf state until os-xgs-npu takes the
+  session's connections out of hardware, at its next pass, every 2 s. So where os-xgs-npu is installed,
+  the session's connections are dropped on the coprocessor first - its `hwdrop`, as os-blocklists and
+  os-quota use it, with XGS: Settings' "Cut in hardware" deciding, 5 s at most - then the portal
+  disconnects the session, and once the zone's table holds none of its addresses (waited for a second at
+  a time, 15 s at most) what was dropped is handed back to the host, where pf turns it away as a new
+  connection. An address still in the table after that is not handed back, and the system log names it.
+  OpenVPN's clients are never in hardware - a tunnel's interface is no way out the coprocessor can send
+  by - so its kill is all there is;
+- **when it reads** - when the page opens and at its Refresh, once for the cards and the grid together;
+  nothing runs between. A filter by service is in the grid's header.
+
+Nothing is kept: no history of who was where - the services keep their own logs - no state, no settings.
+A Disconnect writes one line to the system log.
+
+## What it does not do
+
+- **It keeps no history.** Who is connected now, read live.
+- **It changes nothing but a session it is told to disconnect**, through the service's own action. It
+  writes nothing to `config.xml`.
+- **It reads no other VPN.** Tailscale, ZeroTier and NetBird, where their plugins are installed, are not
+  among the sources.
+- **It disconnects no IPsec session and no WireGuard peer**, for the reasons above.
+
+## Limits
+
+- **A WireGuard peer that has gone stays a row for up to five minutes**: WireGuard says only when a peer's
+  last handshake was, and OPNsense's rule calls it online for 300 s after. WireGuard keeps no start time;
+  the column shows the last handshake instead.
+- **A stopped portal lists no session.** Phase 0's lab found that `list_clients` goes on listing the
+  sessions after the portal's service is stopped; this page says "not running" instead of showing them as
+  live. A zone that is off lets nobody through it, so its sessions are no rows either.
+- **OpenVPN: the clients of this firewall's server instances.** An instance of this firewall's own
+  connecting out to a server is no row, and neither is a peer-to-peer instance, which OPNsense's script
+  lists among the clients: they are this firewall's own tunnels, on its OpenVPN page.
+- **IPsec: established sessions.** An IKE session still connecting, or one being replaced in a rekey, is
+  no row.
+- **The counts are the services'.** The portal's were whole with os-xgs-npu's overlay on OPNsense 26.7.9_1
+  on the second XGS 3300, and IPsec's on it and on the XGS 136 with tunnel flows on (phase 0's lab, below);
+  OpenVPN's and WireGuard's are not measured yet on an appliance.
+- **Disconnect on an appliance is not measured yet**: the time from the click to the last frame through
+  the coprocessor, with "Cut in hardware" on and off.
+
+## Not yet, and why
+
+- **the page on an appliance and in a browser** - everything below ran away from an appliance; the page
+  has not been opened in either theme or language, and its photographs are to be taken on the lab's
+  appliances.
+- **OpenVPN and WireGuard sessions on an appliance** - phase 0's lab had no client for either; their
+  fields are from OPNsense's own scripts, read in their source.
+- **other VPNs** - later, where their plugins are installed.
+
+## What is tested
+
+On 2026-11-20, from this branch, away from an appliance - the checks, run under Python 3.14, PHP 8.5 and
+node 24 (pyflakes under Python 3.11):
+
+- **the collector** - `tools/test-sessions.py`, 54 checks on what OPNsense 26.7.9's four actions answer,
+  recorded in their shapes in `tools/fixtures/` (every address a documentation one, every key made up): a
+  row for each session with its user, address, start and traffic, none for a zone that is off, a client
+  instance, an IKE session still connecting or a peer silent for more than 300 s; `[]` and `{}` taken as
+  answers, not failures; the portal not running without a zone on, before anything of it is asked, and
+  when its service is stopped, without its sessions; OpenVPN with no instance or no server, IPsec's
+  "ipsec not active", WireGuard with no instance; an answer that is no answer that service's error with
+  its first line, and the other services read all the same; a source that raises, an action that hangs,
+  no configctl; one JSON object printed and exit 0 whatever happens, and nothing written;
+- **the disconnect** - `tools/test-disconnect.py`, 56 checks with stand-ins for configctl, pfctl and
+  os-xgs-npu's hwdrop: the portal's own disconnect with its page's reason; with os-xgs-npu the session's
+  connections dropped first, with every address it has, and handed back once the zone's table holds none
+  of them - a roaming address waited for, one still there after the wait not handed back and named;
+  nothing done in hardware without os-xgs-npu, without hwdrop.py, with one that does not load, or for
+  OpenVPN; hwdrop raising, slow or stuck in its driver never holding the disconnect past its deadline, and
+  no second hardware step beside one still running; a session gone, in another zone, gone in between, a
+  portal that does not answer - what was dropped handed back at once; OpenVPN killed by the real address,
+  then by the common name it listed, never by one with a line break; anything that is not a session the
+  service lists refused before anything is asked; no signal handler and no timer;
+- **the page's API** - `tools/test-mvc.php`, 47 checks with stand-ins of OPNsense's MVC, its four services'
+  models and its ACL's own `urlMatch()`, with the services' own privileges as their ACL files have them at
+  26.7.9: every session and the four cards for a user who may open every page, each named as its
+  service's own page names it; for a user who may open some, only theirs and of the others a card that
+  says so and nothing else, and no other service's model read; Disconnect only on the portal's and
+  OpenVPN's sessions and only for a user who may call that service's own disconnect; the filter by
+  service; each field checked for its form; an answer that cannot be read said on the cards; a model that
+  cannot be read leaving its sessions named by their keys; Disconnect only by POST, only for a session in
+  its service's form;
+- **the page's script** - `tools/test-page.js`, 40 checks under node with a stand-in jQuery: the cards
+  before a reading and from the grid's own answer, in each state; the lines about os-xgs-npu and about a
+  user who may see no service; the filter in the grid's request; every value written as text, markup in
+  one shown and never run; Disconnect offered only where the API allows it, asked first, sent as the
+  session's own, said when it fails; Refresh;
+- **the installation** - `tools/test-install.py`, 30 checks in a temporary root: every file laid down with
+  its mode and taken away by the removal and by the package's, the menu at XGS 64 or under Reporting,
+  nothing copied with a syntax error, nothing run and no state made, the compiled page thrown away and no
+  other page's, nothing done by the package's removal in an upgrade;
+- **the self-update** - `tools/test-self-update.py`, as os-blocklists has it;
+- **the strings** - `tools/check-strings.py`: each of the 58 strings the GUI shows is in `source.json`; 23
+  have their Arabic in opnsense-arabic already, the other 35 wait for it there;
+- **the rest** - every installed file removed by the uninstaller (`tools/check-uninstall.sh`), `php -l`,
+  `py_compile` and pyflakes, `sh -n`, `node --check`, XML and JSON, nothing private, no Arabic in the
+  code, the copyright line, and the page kit (kit).
+
+On the appliances, before this code: phase 0's lab ran a prototype of the collector on the second XGS 3300
+and the XGS 136 (OPNsense 26.7.9_1, 2026-11-18). Each of the actions answered in 0.09 to 0.15 s. With
+os-xgs-npu's portal clients in hardware and its overlay on, on the XGS 3300, the portal's count of a
+client that moved 13.2 GiB in 30 s grew by 14,592,689,377 bytes - the payload with its IP and TCP headers -
+within a minute of the end. 500,000,000 bytes through an IPsec tunnel grew its counters by 502,318,018
+bytes on the XGS 3300, the tunnel's flow in hardware there, and by 502,245,972 on the XGS 136, and the sum
+of `ipsec list status` was the tunnel's own on both. That lab also found the two portal behaviours this page answers above: `list_clients`
+failing while no zone has run since the update, and listing the sessions after the service is stopped. This
+plugin's own code has not run on an appliance yet.
+
+Not tested: the plugin on an appliance or a plain OPNsense, the page in a browser, an OpenVPN or WireGuard
+session, and a Disconnect on either.
+
+## Installation
+
+It is not in the OPNsense plugin repository, so there is no `pkg install os-whoisonline`, and there is no
+release yet.
+
+**From a checkout** of this repository, on the firewall, as root:
+
+```sh
+sh install/install.sh
+```
+
+It checks the PHP with `php -l` and the Python with `py_compile` before anything is copied, copies `src/`
+onto `/usr/local`, puts the page in the menu (`place-menu.sh`: XGS with os-xgs-npu, Reporting without),
+and tells configd. Nothing is run until the page is opened. Safe to run again. No package is needed beside
+it: Python and PHP are OPNsense's own.
+
+`sh install/uninstall.sh` removes its files, its menu entry and the page as PHP compiled it. It has no
+settings and keeps no state, so nothing of it stays behind.
+
+**From a package**, once there is a release: `tools/make-package.sh` builds it on a firewall, and
+`release.yml` in a FreeBSD virtual machine for each release, as os-blocklists does.
+
+## Updates
+
+As os-blocklists: taken by hand, to this repository's **releases** - from **XGS: Updates**, its *Plugins*
+tab, where an os-xgs-npu that lists this plugin is installed, or by running
+`/usr/local/opnsense/scripts/whoisonline/self-update.py` (`check` to ask). A release is installed only as
+its owner signed it (`release.json` and its Ed25519 signature, the public key in `release-keys/`), only
+forward, by the `install/install.sh` it carries. No cron entry runs it.
 
 ## Where it fits
 
-It is one part of the [os-xgs-npu](https://github.com/AbdelmonemAwad/os-xgs-npu) project, which puts OPNsense on Sophos XGS hardware, and works the way its other plugins do: changes by pull request, a release installed from **XGS: Updates**, its Arabic in [opnsense-arabic](https://github.com/AbdelmonemAwad/opnsense-arabic)'s catalogue.
+It is one part of the [os-xgs-npu](https://github.com/AbdelmonemAwad/os-xgs-npu) project, which puts OPNsense on Sophos XGS hardware, and works the way its other plugins do: changes by pull request, a release installed from **XGS: Updates**, its Arabic in [opnsense-arabic](https://github.com/AbdelmonemAwad/opnsense-arabic)'s catalogue. It installs the same on a plain OPNsense, where a Disconnect is the service's own action alone and the page says so.
 
 ## Licence
 
