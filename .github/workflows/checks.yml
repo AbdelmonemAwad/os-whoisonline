@@ -61,8 +61,8 @@ jobs:
         run: python3 tools/test-sessions.py
 
       # A portal session and an OpenVPN client disconnected by their own actions, through stand-ins
-      # of configctl and pfctl; with os-xgs-npu, its hwdrop first and the hand-back after, each step
-      # bounded by its deadline.
+      # of configctl and pfctl, and of OpenVPN 2.7.9's management kill as it reads its victim; with
+      # os-xgs-npu, its hwdrop first and the hand-back after, each step bounded by its deadline.
       - name: The disconnect, and its steps in hardware
         run: python3 tools/test-disconnect.py
 
