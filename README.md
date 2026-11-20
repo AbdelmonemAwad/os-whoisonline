@@ -68,15 +68,16 @@ One table of everyone connected: captive portal, OpenVPN, IPsec and WireGuard se
   connection, every road warrior on it; WireGuard has no disconnect at all;
 - **Disconnect, on XGS** - the portal's own disconnect takes the session's address out of the zone's pf
   table and kills its states at once, and one it roamed to at its background process's next round,
-  within 5 s; a connection the coprocessor forwards outlives its pf state until os-xgs-npu takes the
-  session's connections out of hardware, at its next pass, every 2 s. So where os-xgs-npu is installed,
-  the session's connections are dropped on the coprocessor first - its `hwdrop`, as os-blocklists and
-  os-quota use it, with XGS: Settings' "Cut in hardware" deciding, 5 s at most - then the portal
-  disconnects the session, and once the zone's table holds none of its addresses (waited for a second at
-  a time, 15 s at most) what was dropped is handed back to the host, where pf turns it away as a new
-  connection. An address still in the table after that is not handed back, and the system log names it.
-  OpenVPN's clients are never in hardware - a tunnel's interface is no way out the coprocessor can send
-  by - so its kill is all there is;
+  which comes every 5 s; a connection the coprocessor forwards outlives its pf state until os-xgs-npu
+  takes the session's connections out of hardware, at its next pass, every 2 s. So where os-xgs-npu is
+  installed, the session's connections are dropped on the coprocessor first - its `hwdrop`, as
+  os-blocklists and os-quota use it, with XGS: Settings' "Cut in hardware" deciding, 5 s at most - then
+  the portal disconnects the session, and once the zone's table holds none of its addresses (waited for a
+  second at a time, 15 s at most) what was dropped is handed back to the host, where pf turns it away as
+  a new connection. An address still in the table after that is not handed back, and the system log
+  names it.
+  OpenVPN's clients are not put in hardware - by os-xgs-npu's source a tunnel's interface is no way out
+  the coprocessor can send by, which is not measured yet - so its kill is all there is;
 - **when it reads** - when the page opens and at its Refresh, once for the cards and the grid together;
   nothing runs between. A filter by service is in the grid's header.
 
@@ -153,11 +154,11 @@ node 24 (pyflakes under Python 3.11):
   service; each field checked for its form; an answer that cannot be read said on the cards; a model that
   cannot be read leaving its sessions named by their keys; Disconnect only by POST, only for a session in
   its service's form;
-- **the page's script** - `tools/test-page.js`, 40 checks under node with a stand-in jQuery: the cards
+- **the page's script** - `tools/test-page.js`, 42 checks under node with a stand-in jQuery: the cards
   before a reading and from the grid's own answer, in each state; the lines about os-xgs-npu and about a
   user who may see no service; the filter in the grid's request; every value written as text, markup in
   one shown and never run; Disconnect offered only where the API allows it, asked first, sent as the
-  session's own, said when it fails; Refresh;
+  session's own, a spinner beside Refresh while it runs, said when it fails; Refresh;
 - **the installation** - `tools/test-install.py`, 30 checks in a temporary root: every file laid down with
   its mode and taken away by the removal and by the package's, the menu at XGS 64 or under Reporting,
   nothing copied with a syntax error, nothing run and no state made, the compiled page thrown away and no

@@ -18,7 +18,7 @@ and what reaches the service's action is what the service itself listed, never t
 
 THE CUT, WHERE THE PORTAL'S CLIENTS RUN IN HARDWARE. The portal's own disconnect takes the session's
 address out of the zone's pf table and kills its states there and then (lib/pf.py, remove_from_table);
-an address the session roamed to goes at its background process's next round, within 5 s. A connection
+an address the session roamed to goes at its background process's next round, every 5 s. A connection
 the coprocessor forwards outlives its pf state: os-xgs-npu's cp_users.py takes the session's connections
 out of hardware at its next pass, every 2 s. So where os-xgs-npu is installed, this cuts first, then:
 its hwdrop.drop_addresses() for every address of the session, which with XGS: Settings' "Cut in
@@ -33,9 +33,9 @@ nothing is left dropped on the coprocessor for an address the zone may let throu
 still in the table at the end is not handed back, and the answer and the log name it.
 
 No other pf state is killed here: the portal's own action kills its address's, as its page's disconnect
-does. OpenVPN's clients are never in hardware - a tunnel's interface is no way out the coprocessor can
-send by, on either appliance (exec-new-p0/os-whoisonline-p0.md, Q4) - so OpenVPN's kill is all there is
-to its disconnect. Nothing is kept; what was done goes to the system log, and the answer is one JSON
+does. OpenVPN's clients are not put in hardware - by os-xgs-npu's source a tunnel's interface is no way
+out the coprocessor can send by, on either appliance (exec-new-p0/os-whoisonline-p0.md, Q4; not measured
+yet) - so OpenVPN's kill is all there is to its disconnect. Nothing is kept; what was done goes to the system log, and the answer is one JSON
 object, exit status 0.
 """
 import importlib.util
