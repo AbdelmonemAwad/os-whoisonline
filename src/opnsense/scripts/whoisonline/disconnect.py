@@ -48,19 +48,23 @@ hardware" on drops each connection with an end there on the coprocessor at once,
 none) - os-xgs-npu's hwdrop.py loaded from its installed place, not copied, HW_DEADLINE seconds for it
 in a thread of its own, as os-blocklists' cut.py and os-quota have it; then the portal's own disconnect;
 then, once the zone's table holds none of the session's addresses - waited for a second at a time, WAIT
-seconds at most - what the coprocessor dropped is handed back (hwdrop.release_addresses()): back with the
-host, pf has no state for it and the zone no longer lets the address through, so pf decides its frames
-as a new connection's, and the portal's own rules turn it away. The reason for the drop has ended there:
-nothing is left dropped on the coprocessor for an address the zone may let through again. An address
-still in the table at the end is not handed back, nor any where pf did not answer the last look, and the
-answer and the log name them. A drop left at its deadline is waited for first, SETTLE seconds at most -
-the process has nothing else to do - so that the hand-back is not given up beside it.
+seconds at most - every connection of those addresses is handed back to the host
+(hwdrop.release_addresses()), the dropped ones and those still forwarded alike: back with the host, pf
+has no state for it and the zone no longer lets the address through, so pf decides its frames as a new
+connection's, and the portal's own rules turn it away. The reason for the drop has ended there: nothing
+is left dropped on the coprocessor for an address the zone may let through again. "Cut in hardware" is
+not asked by the hand-back (hwdrop's release() asks no setting, as os-quota's hand-back does not): with it
+off nothing was dropped, and the hand-back is the cut - by the host, a moment after the portal's answer,
+rather than at cp_users.py's next pass. An address still in the table at the end is not handed back, nor
+any where pf did not answer the last look, and the answer and the log name them. A drop left at its
+deadline is waited for first, SETTLE seconds at most - the process has nothing else to do - so that the
+hand-back is not given up beside it.
 
 No other pf state is killed here: the portal's own action kills its address's, as its page's disconnect
 does. OpenVPN's clients are not put in hardware - by os-xgs-npu's source a tunnel's interface is no way
 out the coprocessor can send by, on either appliance (exec-new-p0/os-whoisonline-p0.md, Q4; not measured
-yet) - so OpenVPN's kill is all there is to its disconnect. Nothing is kept; what was done goes to the system log, and the answer is one JSON
-object, exit status 0.
+yet) - so OpenVPN's kill is all there is to its disconnect. Nothing is kept; what was done goes to the
+system log, and the answer is one JSON object, exit status 0.
 """
 import importlib.util
 import ipaddress
@@ -282,10 +286,11 @@ def named(addresses, most=5):
 
 
 def release_in_hardware(addresses, path, note):
-    """Every connection with an end among addresses handed back to the host by hwdrop: how many the
-    driver handed back; UNKNOWN when the step was left at its deadline or failed; None without hwdrop.py,
-    one that does not load, or one older than its release_addresses. Nothing is kept to try again: no
-    later run follows a disconnect, and what note() is told is what is true then."""
+    """Every connection with an end among addresses handed back to the host by hwdrop, dropped or still
+    forwarded - "Cut in hardware" is not asked: how many the driver handed back; UNKNOWN when the step was
+    left at its deadline or failed; None without hwdrop.py, one that does not load, or one older than its
+    release_addresses. Nothing is kept to try again: no later run follows a disconnect, and what note() is
+    told is what is true then."""
     hw = hwdrop(path, note)
     if hw is None or not hasattr(hw, 'release_addresses'):
         return None

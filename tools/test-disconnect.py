@@ -119,6 +119,10 @@ def walk(what, contains):
     return len(hit)
 
 def drop_addresses(contains):
+    # as the real one: XGS: Settings' "Cut in hardware" off drops nothing (drop(), enabled())
+    if mode().get('cut_in_hardware') == 'off':
+        said('drop off')
+        return 0
     return walk('drop', contains)
 '''
 RELEASE = '''
@@ -409,6 +413,18 @@ try:
           ['Who Is Online: the portal session at 192.0.2.10 (zone 0) disconnected, 2 connection(s) dropped in hardware '
            'first, 2 handed back'])
     check('the module search path as it was, though hwdrop put its own folder first', sys.path, path_before)
+
+    box = Box(tmp)
+    box.disconnected[ALICE] = json.dumps({'zoneid': 0, 'sessionid': ALICE, 'ip_address': '192.0.2.10',
+                                          'terminateCause': 'Admin-Reset'})
+    box.mode({'cut_in_hardware': 'off'})
+    status, out = run('portal', '0', ALICE)
+    check('"Cut in hardware" off: nothing dropped, and every connection of the session\'s address handed back to the host '
+          'once the zone has let it go - the release asks no setting, as os-xgs-npu\'s does not: the cut is the host\'s',
+          (out['dropped'], out['released'], box.events()[1:], box.logged),
+          (0, 2, ['drop off', 'configctl captiveportal disconnect %s Admin-Reset' % ALICE, 'table 0', 'release 1,2'],
+           ['Who Is Online: the portal session at 192.0.2.10 (zone 0) disconnected, 0 connection(s) dropped in hardware '
+            'first, 2 handed back']))
 
     box = Box(tmp)
     box.disconnected[BOB] = json.dumps({'zoneid': 0, 'sessionid': BOB, 'ip_address': '2001:db8:10::5',

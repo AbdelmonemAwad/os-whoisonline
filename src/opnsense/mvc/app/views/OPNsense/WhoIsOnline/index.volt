@@ -327,7 +327,7 @@
     <button id="refreshAct" class="btn btn-default btn-xs pull-right" type="button" title="{{ lang._('Refresh') }}"><i class="fa fa-fw fa-refresh"></i></button>
     <i id="wo-progress" class="pull-right" style="margin-inline-end: 6px;"></i>
     <span>{{ lang._('Read from each service as its own page reads it, when this page opens and at Refresh; nothing is kept.') }}</span>
-    <span id="wo-xgs" style="display: none;">{{ lang._('os-xgs-npu is installed: Disconnect drops a portal session\'s connections on the coprocessor first, and hands them back once the portal has let the session go.') }}</span>
+    <span id="wo-xgs" style="display: none;">{{ lang._('os-xgs-npu is installed: Disconnect drops a portal session\'s connections on the coprocessor first where XGS: Settings has Cut in hardware on; once the portal has let the session go, every connection of its addresses is handed back to the host, where pf turns it away.') }}</span>
     <span id="wo-alone" style="display: none;">{{ lang._('Without os-xgs-npu, Disconnect is the portal\'s and OpenVPN\'s own.') }}</span>
     <div id="wo-none" class="text-warning" style="display: none;">{{ lang._('You may not open the page of any of these services, so none of their sessions is shown.') }}</div>
 </div>

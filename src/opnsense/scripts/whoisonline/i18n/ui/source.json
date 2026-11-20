@@ -61,6 +61,6 @@
  "last handshake %s",
  "not answering: %s",
  "not running",
- "os-xgs-npu is installed: Disconnect drops a portal session's connections on the coprocessor first, and hands them back once the portal has let the session go.",
+ "os-xgs-npu is installed: Disconnect drops a portal session's connections on the coprocessor first where XGS: Settings has Cut in hardware on; once the portal has let the session go, every connection of its addresses is handed back to the host, where pf turns it away.",
  "strongSwan is not running."
 ]
