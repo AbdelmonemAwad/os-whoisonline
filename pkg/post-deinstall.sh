@@ -1,0 +1,44 @@
+#!/bin/sh
+# Copyright (C) 2026 Abdelmonem Awad <eg2@live.com>. BSD 2-Clause License.
+#
+# Run by pkg(8) after the files of os-whoisonline have been removed. Nothing of the plugin runs between
+# page readings, so nothing was stopped before; it has no settings and keeps no state.
+#
+# Should pkg run it in an upgrade, where nothing is to go, PKG_UPGRADE is set: the menu stays, and the
+# new package's post-install writes it again.
+if [ -n "${PKG_UPGRADE}" ]; then
+	exit 0
+fi
+
+if [ -x /usr/local/opnsense/scripts/firmware/register.php ]; then
+	/usr/local/opnsense/scripts/firmware/register.php remove os-whoisonline > /dev/null 2>&1 || true
+fi
+
+if [ -f /usr/local/etc/rc.d/configd ]; then
+	/usr/local/etc/rc.d/configd restart
+fi
+
+if [ -f /usr/local/etc/rc.configure_plugins ]; then
+	echo "Reloading plugin configuration"
+	/usr/local/etc/rc.configure_plugins POST_DEINSTALL
+fi
+
+# The menu file place-menu.sh wrote is not one of the package's files, so pkg left it, and the
+# model's directory with it. The menu is cached by PHP in /var/lib/php/tmp on 26.7, in /tmp before;
+# the page as PHP compiled it, in /var/lib/php/cache.
+rm -f /usr/local/opnsense/mvc/app/models/OPNsense/WhoIsOnline/Menu/Menu.xml
+rmdir /usr/local/opnsense/mvc/app/models/OPNsense/WhoIsOnline/Menu /usr/local/opnsense/mvc/app/models/OPNsense/WhoIsOnline 2>/dev/null || true
+rm -f /var/lib/php/tmp/opnsense_menu_cache.xml /tmp/opnsense_menu_cache.xml
+find /var/lib/php/cache -maxdepth 1 -iname '*_views_opnsense_whoisonline_*' -delete 2> /dev/null || true
+
+# Nor what Python compiles beside a script it imports, which would keep the scripts' directory; nor what
+# the self-update keeps. The plugin's own directories go once empty: pkg removes the files it laid down,
+# and not every directory.
+rm -rf /usr/local/opnsense/scripts/whoisonline/__pycache__ /usr/local/share/os-whoisonline
+for d in /usr/local/opnsense/scripts/whoisonline /usr/local/opnsense/mvc/app/library/OPNsense/WhoIsOnline \
+    /usr/local/opnsense/mvc/app/controllers/OPNsense/WhoIsOnline /usr/local/opnsense/mvc/app/models/OPNsense/WhoIsOnline \
+    /usr/local/opnsense/mvc/app/views/OPNsense/WhoIsOnline; do
+	[ -d "${d}" ] && find "${d}" -depth -type d -empty -delete 2> /dev/null
+done
+
+echo "Who Is Online removed"

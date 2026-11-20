@@ -1,0 +1,14 @@
+<!--
+    SPDX-License-Identifier: BSD-2-Clause
+    Copyright (c) 2026 Abdelmonem Awad <eg2@live.com>
+-->
+<menu>
+    <!--
+        Where os-xgs-npu is not installed: under Reporting, beside Traffic, as a report of who is
+        connected now - not under VPN, as the captive portal is no VPN (settled point 10). No order is
+        given. place-menu.sh copies this file, or xgs.xml, to the plugin's Menu/Menu.xml.
+    -->
+    <Reporting>
+        <WhoIsOnline VisibleName="Who Is Online" cssClass="fa fa-users fa-fw" url="/ui/whoisonline"/>
+    </Reporting>
+</menu>
