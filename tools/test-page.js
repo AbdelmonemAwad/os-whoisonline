@@ -230,6 +230,7 @@ function wrap(nodes) {
 }
 
 let ready = null;
+let ajaxError = null;      /* jQuery's global handler of a failed request, as $(document).ajaxError() sets it */
 
 function $(what) {
     if (typeof what === 'function') {
@@ -240,7 +241,7 @@ function $(what) {
         return what;
     }
     if (what === document) {
-        return {ready: fn => (ready = fn)};
+        return {ready: fn => (ready = fn), ajaxError: fn => (ajaxError = fn)};
     }
     const made = /^<(\w+)(?:\s+class="([^"]*)")?\s*\/?>$/.exec(String(what));
     if (made) {
@@ -375,6 +376,27 @@ check('no answer the page can read: the four cards red, saying so; nothing said 
     [[['bad', 'error', 'The reading of the services failed.'], ['bad', 'error', 'The reading of the services failed.'],
         ['bad', 'error', 'The reading of the services failed.'], ['bad', 'error', 'The reading of the services failed.']],
     false, false, false]);
+
+/* a request of the grid's that fails - HTTP 403, 500, a timeout, a page that is not JSON - never reaches responseHandler */
+grid.options.responseHandler(running);
+ajaxError({}, {status: 500}, {url: '/api/whoisonline/sessions/disconnect'});
+check('another request of the page failing: the cards as they were', cards().map(c => c.cls), ['ok', 'ok', 'ok', 'ok']);
+ajaxError({}, {status: 403}, {url: '/api/whoisonline/sessions/search'});
+check('the grid\'s request failing: the four cards say the reading failed, not an ellipsis left',
+    cards().map(c => [c.cls, c.value, c.sub]), [['bad', 'error', 'The reading of the services failed.'],
+        ['bad', 'error', 'The reading of the services failed.'], ['bad', 'error', 'The reading of the services failed.'],
+        ['bad', 'error', 'The reading of the services failed.']]);
+
+/* the In and Out columns' help: what each service counts, on their headers */
+const kind = 'In is what came from the user or peer, and Out what went to it, each as its service counts it: the captive ' +
+    'portal the client\'s IP traffic, with what the coprocessor carried where os-xgs-npu\'s portal overlay runs; OpenVPN its ' +
+    'encrypted link; IPsec the session\'s security associations; WireGuard the peer\'s transfer.';
+check('the In and Out headers: their own title, the kind of each count as their help',
+    [grid.options.headerFormatters.bytes_in({id: 'bytes_in', title: 'In'}),
+        grid.options.headerFormatters.bytes_out({id: 'bytes_out', title: 'Out'})],
+    ['<span title="' + escape(kind) + '">In</span>', '<span title="' + escape(kind) + '">Out</span>']);
+check('a header\'s title written as text', grid.options.headerFormatters.bytes_in({id: 'bytes_in', title: '<b>In</b>'}),
+    '<span title="' + escape(kind) + '">&lt;b&gt;In&lt;/b&gt;</span>');
 
 /* the grid's requests: the first - the page opening - asks for the services read afresh, the next (a search,
    a sort, another page) use configd's reading of the last 5 s */

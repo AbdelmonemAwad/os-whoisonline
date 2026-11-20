@@ -217,6 +217,22 @@
             return [BootstrapDialog.TYPE_DANGER, "{{ lang._('It could not be disconnected.') }}"];
         }
 
+        /* The In and Out columns' help (settled point 5: each count's kind in the column's help): the note
+           under the grid, as a tooltip on their headers. */
+        function count_kind(column) {
+            return $('<span/>').attr('title', plain("{{ lang._('In is what came from the user or peer, and Out what went to it, each as its service counts it: the captive portal the client\'s IP traffic, with what the coprocessor carried where os-xgs-npu\'s portal overlay runs; OpenVPN its encrypted link; IPsec the session\'s security associations; WireGuard the peer\'s transfer.') }}"))
+                .text(plain(column.title)).prop('outerHTML');
+        }
+
+        /* An HTTP error on the grid's request - a session expired, a refusal, a timeout, a page that is not
+           JSON - never reaches responseHandler (the wrapper's request rejects): the cards say so all the
+           same, rather than keep their ellipses. */
+        $(document).ajaxError(function (event, xhr, settings) {
+            if (settings && typeof settings.url === 'string' && settings.url.indexOf('/api/whoisonline/sessions/search') === 0) {
+                draw(null);
+            }
+        });
+
         function user(row) {
             if (row.user) {
                 return $('<span/>').text(plain(row.user)).html();
@@ -291,6 +307,10 @@
                 responseHandler: function (response) {
                     draw(response);
                     return response;
+                },
+                headerFormatters: {
+                    bytes_in: count_kind,
+                    bytes_out: count_kind
                 },
                 formatters: {
                     service: function (column, row) {
