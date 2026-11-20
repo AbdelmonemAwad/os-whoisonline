@@ -22,7 +22,8 @@
  * checked for its form, a link only to the service's own page; an answer that cannot be read said on
  * the cards; a model that cannot be read leaving its sessions named by their keys; Disconnect only by
  * POST, only for a session in its service's form, through the plugin's own configd action, its answer
- * passed on in its form only.
+ * passed on in its form only - how an OpenVPN client was ended, how many OpenVPN ended, and why one was
+ * refused among it.
  *
  *   php tools/test-mvc.php
  */
@@ -524,6 +525,22 @@ namespace {
     Backend::$answers['whoisonline disconnect'] = json_encode(['status' => 'gone', 'dropped' => 'unknown', 'released' => 1]);
     $out = disconnect('all', ['service' => 'portal', 'where' => '0', 'id' => 'fXoDd0Y3NqMmkrPkDAqguQ==']);
     check('gone, with what is not known said as such', $out, ['status' => 'gone', 'dropped' => 'unknown', 'released' => 1, 'left' => 0]);
+    $dave = ['service' => 'openvpn', 'where' => 'f4c2b6a0-3d1e-4c5b-9a8f-0e1d2c3b4a59', 'id' => 'udp4:203.0.113.7:51234'];
+    Backend::$answers['whoisonline disconnect'] = json_encode(['status' => 'disconnected', 'by' => 'address', 'clients' => 1]);
+    check('an OpenVPN client ended: how, and how many clients OpenVPN ended', disconnect('all', $dave),
+        ['status' => 'disconnected', 'left' => 0, 'by' => 'address', 'clients' => 1]);
+    Backend::$answers['whoisonline disconnect'] = json_encode(['status' => 'refused', 'why' => 'shared', 'clients' => 2]);
+    check('a client OpenVPN finds only by a common name two clients share: refused, why and how many passed on',
+        disconnect('all', $dave), ['status' => 'refused', 'left' => 0, 'clients' => 2, 'why' => 'shared']);
+    Backend::$answers['whoisonline disconnect'] = json_encode(['status' => 'refused', 'why' => 'name']);
+    check('one whose common name OpenVPN\'s kill cannot take: refused, why passed on', disconnect('all', $dave),
+        ['status' => 'refused', 'left' => 0, 'why' => 'name']);
+    Backend::$answers['whoisonline disconnect'] = json_encode(['status' => 'failed', 'why' => 'shared', 'by' => '<b>',
+        'clients' => '2']);
+    check('why only with a refusal and only its words; how and how many only in their form', disconnect('all', $dave),
+        ['status' => 'failed', 'left' => 0]);
+    Backend::$answers['whoisonline disconnect'] = json_encode(['status' => 'refused', 'why' => 'OpenVPN said <b>no</b>']);
+    check('a why that is not one of the page\'s: not passed on', disconnect('all', $dave), ['status' => 'refused', 'left' => 0]);
 
     /* --- the page -------------------------------------------------------------------------------------- */
 

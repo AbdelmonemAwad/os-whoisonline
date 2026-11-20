@@ -166,6 +166,29 @@
             $('#wo-alone').toggle(!!data && !data.xgs);
         }
 
+        /*
+         * What the page says of a Disconnect's answer: [the alert's type, its text], or null where the
+         * session ended as asked and nothing more is to be said. OpenVPN finds a client by its common name
+         * only where its real address has no form OpenVPN's kill takes (an IPv6 one, say), and ends every
+         * client with that name: the plugin then refuses a name other clients share, and one the kill
+         * cannot take.
+         */
+        function outcome(data) {
+            if (data && data.status === 'refused' && data.why === 'shared') {
+                return [BootstrapDialog.TYPE_DANGER, "{{ lang._('Not disconnected: OpenVPN finds this client only by its certificate\'s common name, which %s clients of the instance share, and its kill would end them all.') }}".replace('%s', count(data.clients))];
+            }
+            if (data && data.status === 'refused' && data.why === 'name') {
+                return [BootstrapDialog.TYPE_DANGER, "{{ lang._('Not disconnected: OpenVPN finds this client only by its certificate\'s common name, which its kill cannot take - a name with a colon, or longer than 127 bytes.') }}"];
+            }
+            if (data && data.status === 'disconnected' && data.clients > 1) {
+                return [BootstrapDialog.TYPE_WARNING, "{{ lang._('Disconnected by its certificate\'s common name: OpenVPN ended %s clients of the instance that had it.') }}".replace('%s', count(data.clients))];
+            }
+            if (data && (data.status === 'disconnected' || data.status === 'gone')) {
+                return null;
+            }
+            return [BootstrapDialog.TYPE_DANGER, "{{ lang._('It could not be disconnected.') }}"];
+        }
+
         function user(row) {
             if (row.user) {
                 return $('<span/>').text(plain(row.user)).html();
@@ -200,11 +223,12 @@
                                 ajaxCall('/api/whoisonline/sessions/disconnect',
                                     {'service': row.service, 'where': plain(row.where), 'id': plain(row.id)}, function (data) {
                                         $('#wo-progress').removeClass('fa fa-spinner fa-pulse');
-                                        if (!data || (data.status !== 'disconnected' && data.status !== 'gone')) {
+                                        const said = outcome(data);
+                                        if (said) {
                                             BootstrapDialog.alert({
-                                                type: BootstrapDialog.TYPE_DANGER,
+                                                type: said[0],
                                                 title: "{{ lang._('Disconnect') }}",
-                                                message: "{{ lang._('It could not be disconnected.') }}"
+                                                message: said[1]
                                             });
                                         }
                                         $('#grid-sessions').bootgrid('reload');

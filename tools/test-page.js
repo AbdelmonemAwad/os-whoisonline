@@ -384,8 +384,8 @@ check('since: a WireGuard peer has none - its last handshake, muted', f.since({}
 check('since: nothing known', f.since({}, {since: null, handshake: null}), '-');
 check('bytes: in decimal units', [f.bytes({id: 'bytes_in'}, alice), f.bytes({id: 'bytes_out'}, alice), f.bytes({id: 'x'}, {x: 999}),
     f.bytes({id: 'x'}, {x: 0})], [(14.5).toLocaleString() + ' GB', (10.9).toLocaleString() + ' MB', '999 B', '0 B']);
-check('page: a link to the service\'s own page', f.page({}, {link: '/ui/openvpn/status#search=203.0.113.7%3A51234'}),
-    '<a href="/ui/openvpn/status#search=203.0.113.7%3A51234"><i class="fa fa-fw fa-external-link"></i><span> Open</span></a>');
+check('page: a link to the service\'s own page', f.page({}, {link: '/ui/openvpn/status#search=udp4%3A203.0.113.7%3A51234'}),
+    '<a href="/ui/openvpn/status#search=udp4%3A203.0.113.7%3A51234"><i class="fa fa-fw fa-external-link"></i><span> Open</span></a>');
 check('page: a quote in a link kept inside the attribute', f.page({}, {link: '/ui/x" onmouseover="alert(1)'})
     .indexOf('href="/ui/x&quot; onmouseover=&quot;alert(1)"') > 0, true);
 check('page: none', f.page({}, {link: ''}), '-');
@@ -395,7 +395,7 @@ const disconnect = grid.commands.disconnect;
 check('Disconnect: offered where the API says the user may, not elsewhere',
     [disconnect.filter({getData: () => alice}), disconnect.filter({getData: () => ({can_disconnect: false})})], [true, false]);
 asked.length = 0;
-const dave = {service: 'openvpn', where: 'f4c2b6a0-3d1e-4c5b-9a8f-0e1d2c3b4a59', id: '203.0.113.7:51234', user: 'dave',
+const dave = {service: 'openvpn', where: 'f4c2b6a0-3d1e-4c5b-9a8f-0e1d2c3b4a59', id: 'udp4:203.0.113.7:51234', user: 'dave',
     can_disconnect: true};
 disconnect.method({}, {getData: () => dave});
 check('Disconnect: asked first, nothing sent', [dialogs.length, asked.length, dialogs[0].btnOKLabel], [1, 0, 'Disconnect']);
@@ -408,7 +408,7 @@ let reloads = element('grid-sessions').reloads || 0;
 dialogs[0].callback(true);
 check('Disconnect: the service, the instance and the id as they are, sent', asked[0],
     ['POST', '/api/whoisonline/sessions/disconnect', {service: 'openvpn', where: 'f4c2b6a0-3d1e-4c5b-9a8f-0e1d2c3b4a59',
-        id: '203.0.113.7:51234'}]);
+        id: 'udp4:203.0.113.7:51234'}]);
 check('Disconnect done: no alert, the grid and the cards read again', [alerts.length, element('grid-sessions').reloads], [0, reloads + 1]);
 check('Disconnect: the spinner beside Refresh while it runs, gone after', element('wo-progress').classes, []);
 let spinning = null;
@@ -437,6 +437,23 @@ for (const answer of [{status: 'refused'}, {status: 'failed'}, undefined]) {
     dialogs[dialogs.length - 1].callback(true);
     check('Disconnect ' + JSON.stringify(answer) + ': said, and the grid read again', [alerts.length,
         alerts.length ? alerts[0].message : null, element('grid-sessions').reloads], [1, 'It could not be disconnected.', reloads + 1]);
+}
+/* OpenVPN's answers: a client found only by a common name others share, or one the kill cannot take */
+for (const [answer, type, message] of [
+    [{status: 'refused', why: 'shared', clients: 2, left: 0}, 'danger', 'Not disconnected: OpenVPN finds this client only by ' +
+        'its certificate&#039;s common name, which ' + n(2) + ' clients of the instance share, and its kill would end them all.'],
+    [{status: 'refused', why: 'name', left: 0}, 'danger', 'Not disconnected: OpenVPN finds this client only by its ' +
+        'certificate&#039;s common name, which its kill cannot take - a name with a colon, or longer than 127 bytes.'],
+    [{status: 'disconnected', by: 'name', clients: 3, left: 0}, 'warning', 'Disconnected by its certificate&#039;s common ' +
+        'name: OpenVPN ended ' + n(3) + ' clients of the instance that had it.'],
+    [{status: 'disconnected', by: 'name', clients: 1, left: 0}, null, null],
+    [{status: 'disconnected', by: 'address', clients: 1, left: 0}, null, null]]) {
+    alerts.length = 0;
+    disconnect.method({}, {getData: () => dave});
+    answers['/api/whoisonline/sessions/disconnect'] = answer;
+    dialogs[dialogs.length - 1].callback(true);
+    check('Disconnect ' + JSON.stringify(answer) + ': ' + (type ? 'said as such' : 'nothing more to say'),
+        alerts.length ? [alerts[0].type, alerts[0].message] : null, type ? [type, message] : null);
 }
 
 /* Refresh */

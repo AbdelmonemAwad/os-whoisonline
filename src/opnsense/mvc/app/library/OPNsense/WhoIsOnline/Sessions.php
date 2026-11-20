@@ -133,7 +133,10 @@ class Sessions
     }
 
     /**
-     * A disconnect's answer as the page may show it
+     * A disconnect's answer as the page may show it: its status, what was done in hardware, how many
+     * addresses the zone still lets through; for OpenVPN how the client was ended (by its real address or
+     * its common name) and how many clients OpenVPN ended, and why one was refused - a common name other
+     * clients of the instance share, which OpenVPN's kill would end them all by, or one it cannot take
      */
     public static function disconnected($answer)
     {
@@ -149,6 +152,15 @@ class Sessions
             }
         }
         $out['left'] = is_array($answer['left'] ?? null) ? count($answer['left']) : 0;
+        if (in_array($answer['by'] ?? null, ['address', 'name'], true)) {
+            $out['by'] = $answer['by'];
+        }
+        if (isset($answer['clients']) && is_int($answer['clients']) && $answer['clients'] >= 0) {
+            $out['clients'] = $answer['clients'];
+        }
+        if ($out['status'] === 'refused' && in_array($answer['why'] ?? null, ['shared', 'name'], true)) {
+            $out['why'] = $answer['why'];
+        }
         return $out;
     }
 
