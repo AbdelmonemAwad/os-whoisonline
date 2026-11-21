@@ -43,7 +43,9 @@ One table of everyone connected: captive portal, OpenVPN, IPsec and WireGuard se
   WireGuard's peer by the name its instance gives its key; the address - the portal client's, OpenVPN's
   and IPsec's virtual address where one was given, else the address it connects from, WireGuard's
   endpoint; since when; the traffic in and out; and a link to the service's own page, filtered to the
-  session where that page reads a search from its address (OpenVPN, IPsec);
+  session where that page reads a search from its address (OpenVPN, IPsec). The traffic in and out and the
+  link start hidden, in the grid's column chooser; the page's notes are in its full help switch, and a
+  line under an empty grid says why nobody is listed;
 - **the traffic** - each service's own count, as its page shows it: the portal's is the client's IP
   traffic, with what the coprocessor carried where os-xgs-npu's portal overlay runs; OpenVPN's is its
   encrypted link; IPsec's the session's security associations; WireGuard's the peer's transfer. In is what

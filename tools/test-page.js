@@ -535,5 +535,45 @@ element('grid-sessions-refresh-button').handlers.click();
 check('the grid\'s own Refresh in its header: the same - read again, afresh', [element('grid-sessions').reloads,
     grid.options.requestHandler({current: 1}).fresh], [reloads + 2, 1]);
 
+/* the line under an empty grid: why nobody is listed, only for the whole list */
+const nobody = 'Nobody is connected now through these services.';
+const idle = 'None of these services runs now, so nobody is connected through them: each card says why.';
+const empty_line = () => [element('wo-empty').shown, element('wo-empty').text];
+element('service_filter').props.value = [];
+grid.options.requestHandler({current: 1});
+grid.options.responseHandler(Object.assign({}, running, {rows: []}));
+check('nobody listed while services run: said', empty_line(), [true, nobody]);
+grid.options.responseHandler({rows: [], sources: [{service: 'portal', state: 'not_running', why: 'no_zone'},
+    {service: 'openvpn', state: 'error', why: 'failed'}, {service: 'ipsec', state: 'not_running'}, {service: 'wireguard', state: 'hidden'}]});
+check('no service running: said, the cards say why', empty_line(), [true, idle]);
+grid.options.responseHandler({rows: [], sources: [{service: 'portal', state: 'stopped', count: 0}]});
+check('the captive portal stopped counts as running for the line', empty_line(), [true, nobody]);
+grid.options.responseHandler({rows: [], sources: [{service: 'portal', state: 'hidden'}, {service: 'openvpn', state: 'hidden'}]});
+check('every service hidden: no line, the warning above says it', element('wo-empty').shown, false);
+grid.options.responseHandler(Object.assign({}, running, {rows: [{key: 'a', service: 'portal'}]}));
+check('a row listed: no line', element('wo-empty').shown, false);
+grid.options.requestHandler({current: 1, searchPhrase: 'zzz'});
+grid.options.responseHandler(Object.assign({}, running, {rows: []}));
+check('a search that found nothing: no line', element('wo-empty').shown, false);
+element('service_filter').props.value = ['ipsec'];
+grid.options.requestHandler({current: 1});
+grid.options.responseHandler(Object.assign({}, running, {rows: []}));
+check('a filter by service that found nothing: no line', element('wo-empty').shown, false);
+element('service_filter').props.value = [];
+grid.options.requestHandler({current: 1});
+grid.options.responseHandler(Object.assign({}, running, {rows: []}));
+check('the whole list empty again: the line back', element('wo-empty').shown, true);
+grid.options.responseHandler({error: 'x'});
+check('an answer with no rows: no line', element('wo-empty').shown, false);
+grid.options.responseHandler(Object.assign({}, running, {rows: []}));
+element('refreshAct').handlers.click();
+check('Refresh: the line hidden until the new answer', element('wo-empty').shown, false);
+
+/* the full help: OPNsense's own switch and blocks, the explanations kept in them */
+check('the bar has OPNsense\'s full help switch', /id="show_all_help_sessions"/.test(volt), true);
+check('the explanations are help blocks, hidden until the switch', (volt.match(/class="hidden text-muted ui-note" data-for="help_for_sessions"/g) || []).length, 4);
+check('About six columns shown: In, Out and Page in the column chooser',
+    ['bytes_in', 'bytes_out', 'link'].map(c => new RegExp('data-column-id="' + c + '"[^>]*data-visible="false"').test(volt)), [true, true, true]);
+
 console.log(failed ? failed + ' of ' + checks + ' checks failed' : checks + ' checks passed');
 process.exit(failed ? 1 : 0);

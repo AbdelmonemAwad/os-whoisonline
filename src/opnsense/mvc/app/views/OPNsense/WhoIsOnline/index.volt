@@ -28,7 +28,9 @@
     @media (min-width: 768px) {
         #grid-sessions .tabulator-tableholder { overflow-x: hidden; }
     }
-    .wo-note { padding: 0 15px 10px; }
+    .ui-note { padding: 0 15px 10px; }
+    .ui-bar { padding: 10px 15px; }
+    .ui-bar .pull-right > * { margin-inline-start: 6px; }
 </style>
 
 <script>
@@ -148,6 +150,7 @@
 
         function read_again() {
             fresh = true;
+            $('#wo-empty').hide();
             $('#grid-sessions').bootgrid('reload');
         }
 
@@ -230,8 +233,30 @@
         $(document).ajaxError(function (event, xhr, settings) {
             if (settings && typeof settings.url === 'string' && settings.url.indexOf('/api/whoisonline/sessions/search') === 0) {
                 draw(null);
+                $('#wo-empty').hide();
             }
         });
+
+        /*
+         * The line under an empty grid: why nobody is listed. Not after a search or a filter by service,
+         * which may find nothing where others are connected; not where the answer is no list of rows; and
+         * not where every service is hidden from this user, which the warning above says already.
+         */
+        let narrowed = false;
+
+        function empty_line(response) {
+            const rows = response && Array.isArray(response.rows) ? response.rows : null;
+            const shown = (response && Array.isArray(response.sources) ? response.sources : []).filter(function (source) {
+                return source.state !== 'hidden';
+            });
+            const idle = shown.length > 0 && shown.filter(function (source) {
+                return source.state === 'running' || source.state === 'stopped';
+            }).length === 0;
+            $('#wo-empty').text(plain(idle ?
+                "{{ lang._('None of these services runs now, so nobody is connected through them: each card says why.') }}" :
+                "{{ lang._('Nobody is connected now through these services.') }}"))
+                .toggle(!narrowed && rows !== null && !rows.length && shown.length > 0);
+        }
 
         function user(row) {
             if (row.user) {
@@ -297,6 +322,7 @@
                     if (wanted && wanted.length > 0) {
                         request['service'] = wanted;
                     }
+                    narrowed = !!(request && request.searchPhrase) || !!(wanted && wanted.length > 0);
                     /* the services read afresh; else configd's reading of the last 5 s */
                     if (fresh) {
                         request['fresh'] = 1;
@@ -306,6 +332,7 @@
                 },
                 responseHandler: function (response) {
                     draw(response);
+                    empty_line(response);
                     return response;
                 },
                 headerFormatters: {
@@ -361,14 +388,7 @@
 </script>
 
 <div class="xgs-cards xgs-top" id="wo-cards"></div>
-<div class="text-muted clearfix" style="padding: 0 0 10px;">
-    <button id="refreshAct" class="btn btn-default btn-xs pull-right" type="button" title="{{ lang._('Refresh') }}"><i class="fa fa-fw fa-refresh"></i></button>
-    <i id="wo-progress" class="pull-right" style="margin-inline-end: 6px;"></i>
-    <span>{{ lang._('Read from each service as its own page reads it, when this page opens, at Refresh and after a Disconnect; a search, a sort or another page within 5 s of a reading uses it. No history is kept.') }}</span>
-    <span id="wo-xgs" style="display: none;">{{ lang._('os-xgs-npu is installed: Disconnect drops a portal session\'s connections on the coprocessor first where XGS: Settings has Cut in hardware on; once the portal has let the session go, every connection of its addresses is handed back to the host, where pf turns it away.') }}</span>
-    <span id="wo-alone" style="display: none;">{{ lang._('Without os-xgs-npu, Disconnect is the portal\'s and OpenVPN\'s own.') }}</span>
-    <div id="wo-none" class="text-warning" style="display: none;">{{ lang._('You may not open the page of any of these services, so none of their sessions is shown.') }}</div>
-</div>
+<div id="wo-none" class="text-warning" style="display: none; padding: 0 0 10px;">{{ lang._('You may not open the page of any of these services, so none of their sessions is shown.') }}</div>
 
 <div class="hidden">
     <div id="service_filter_container" class="btn-group">
@@ -382,6 +402,19 @@
 </div>
 
 <div class="content-box">
+    <div class="ui-bar clearfix">
+        <span class="pull-right">
+            <i id="wo-progress"></i>
+            <button id="refreshAct" class="btn btn-default btn-xs" type="button" title="{{ lang._('Refresh') }}"><i class="fa fa-fw fa-refresh"></i></button>
+            <span><i class="fa fa-info-circle fa-sm fa-fw text-primary"></i> <small>{{ lang._('full help') }}</small> <a href="#"><i class="fa fa-toggle-off fa-fw text-danger" id="show_all_help_sessions"></i></a></span>
+        </span>
+        <span class="text-muted">{{ lang._('Who is connected now, through each service.') }}</span>
+    </div>
+    <div class="hidden text-muted ui-note" data-for="help_for_sessions">
+        {{ lang._('Read from each service as its own page reads it, when this page opens, at Refresh and after a Disconnect; a search, a sort or another page within 5 s of a reading uses it. No history is kept.') }}
+    </div>
+    <div id="wo-xgs" style="display: none;"><div class="hidden text-muted ui-note" data-for="help_for_sessions">{{ lang._('os-xgs-npu is installed: Disconnect drops a portal session\'s connections on the coprocessor first where XGS: Settings has Cut in hardware on; once the portal has let the session go, every connection of its addresses is handed back to the host, where pf turns it away.') }}</div></div>
+    <div id="wo-alone" style="display: none;"><div class="hidden text-muted ui-note" data-for="help_for_sessions">{{ lang._('Without os-xgs-npu, Disconnect is the portal\'s and OpenVPN\'s own.') }}</div></div>
     <table id="grid-sessions" class="table table-condensed table-hover table-striped table-responsive">
         <thead>
             <tr>
@@ -391,16 +424,17 @@
                 <th data-column-id="user" data-formatter="user" data-type="string">{{ lang._('User') }}</th>
                 <th data-column-id="address" data-formatter="text" data-type="string">{{ lang._('Address') }}</th>
                 <th data-column-id="since" data-formatter="since" data-type="numeric">{{ lang._('Since') }}</th>
-                <th data-column-id="bytes_in" data-formatter="bytes" data-type="numeric" data-width="7em">{{ lang._('In') }}</th>
-                <th data-column-id="bytes_out" data-formatter="bytes" data-type="numeric" data-width="7em">{{ lang._('Out') }}</th>
-                <th data-column-id="link" data-formatter="page" data-sortable="false" data-width="6em">{{ lang._('Page') }}</th>
+                <th data-column-id="bytes_in" data-formatter="bytes" data-type="numeric" data-width="7em" data-visible="false">{{ lang._('In') }}</th>
+                <th data-column-id="bytes_out" data-formatter="bytes" data-type="numeric" data-width="7em" data-visible="false">{{ lang._('Out') }}</th>
+                <th data-column-id="link" data-formatter="page" data-sortable="false" data-width="6em" data-visible="false">{{ lang._('Page') }}</th>
                 <th data-column-id="commands" data-formatter="commands" data-sortable="false" data-width="5em">{{ lang._('Commands') }}</th>
             </tr>
         </thead>
         <tbody></tbody>
         <tfoot></tfoot>
     </table>
-    <div class="text-muted wo-note">
+    <div id="wo-empty" class="text-muted ui-note" style="display: none;"></div>
+    <div class="hidden text-muted ui-note" data-for="help_for_sessions">
         {{ lang._('In is what came from the user or peer, and Out what went to it, each as its service counts it: the captive portal the client\'s IP traffic, with what the coprocessor carried where os-xgs-npu\'s portal overlay runs; OpenVPN its encrypted link; IPsec the session\'s security associations; WireGuard the peer\'s transfer.') }}
         {{ lang._('An IPsec row is one session, so the users of a road warrior connection are a row each. A WireGuard peer is listed while its last handshake is at most five minutes old, and WireGuard keeps no start time.') }}
         {{ lang._('Disconnect is there for a captive portal login and an OpenVPN client, through their own actions. A zone\'s allowed address or MAC address has none: it is the zone\'s setting, changed in Services: Captive Portal: Administration, and the portal would keep it out until it starts again. IPsec\'s own disconnect ends a whole connection, and WireGuard has none. Each service is shown only to a user who may open its own page.') }}
