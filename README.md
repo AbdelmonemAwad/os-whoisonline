@@ -197,7 +197,7 @@ node 24 (pyflakes under Python 3.11):
   by service; each field checked for its form, a subnet among them; an answer that cannot be read said on
   the cards; a model that cannot be read leaving its sessions named by their keys; Disconnect only by
   POST, only for a session in its service's form, OpenVPN's how and why passed on in their form;
-- **the page's script** - `tools/test-page.js`, 59 checks under node with a stand-in jQuery: the cards
+- **the page's script** - `tools/test-page.js`, 72 checks under node with a stand-in jQuery: the cards
   before a reading, from the grid's own answer in each state, the stopped portal amber, and after an HTTP
   error; the lines about os-xgs-npu and about a user who may see no service; the filter in the grid's
   request, the services read afresh on the first request, at Refresh - the grid's own too - and after a
