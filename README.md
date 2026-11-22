@@ -45,7 +45,7 @@ One table of everyone connected: captive portal, OpenVPN, IPsec and WireGuard se
   endpoint; since when; the traffic in and out; and a link to the service's own page, filtered to the
   session where that page reads a search from its address (OpenVPN, IPsec). The traffic in and out and the
   link start hidden, in the grid's column chooser; the page's notes are in its full help switch, and a
-  line under an empty grid says why nobody is listed;
+  line under an empty grid says why nobody is listed, but not while a service cannot be read;
 - **the traffic** - each service's own count, as its page shows it: the portal's is the client's IP
   traffic, with what the coprocessor carried where os-xgs-npu's portal overlay runs; OpenVPN's is its
   encrypted link; IPsec's the session's security associations; WireGuard's the peer's transfer. In is what
@@ -197,7 +197,7 @@ node 24 (pyflakes under Python 3.11):
   by service; each field checked for its form, a subnet among them; an answer that cannot be read said on
   the cards; a model that cannot be read leaving its sessions named by their keys; Disconnect only by
   POST, only for a session in its service's form, OpenVPN's how and why passed on in their form;
-- **the page's script** - `tools/test-page.js`, 72 checks under node with a stand-in jQuery: the cards
+- **the page's script** - `tools/test-page.js`, 74 checks under node with a stand-in jQuery: the cards
   before a reading, from the grid's own answer in each state, the stopped portal amber, and after an HTTP
   error; the lines about os-xgs-npu and about a user who may see no service; the filter in the grid's
   request, the services read afresh on the first request, at Refresh - the grid's own too - and after a

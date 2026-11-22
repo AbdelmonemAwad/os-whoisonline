@@ -544,8 +544,15 @@ grid.options.requestHandler({current: 1});
 grid.options.responseHandler(Object.assign({}, running, {rows: []}));
 check('nobody listed while services run: said', empty_line(), [true, nobody]);
 grid.options.responseHandler({rows: [], sources: [{service: 'portal', state: 'not_running', why: 'no_zone'},
-    {service: 'openvpn', state: 'error', why: 'failed'}, {service: 'ipsec', state: 'not_running'}, {service: 'wireguard', state: 'hidden'}]});
+    {service: 'openvpn', state: 'not_running'}, {service: 'ipsec', state: 'not_running'}, {service: 'wireguard', state: 'hidden'}]});
 check('no service running: said, the cards say why', empty_line(), [true, idle]);
+grid.options.responseHandler({rows: [], sources: [{service: 'portal', state: 'running', count: 0},
+    {service: 'openvpn', state: 'error', why: 'failed'}]});
+check('one service unread, another running with nobody: no line, its sessions are not known',
+    element('wo-empty').shown, false);
+grid.options.responseHandler({rows: [], sources: [{service: 'portal', state: 'not_running', why: 'no_zone'},
+    {service: 'openvpn', state: 'error', why: 'failed'}]});
+check('one service unread, the other not running: no line either', element('wo-empty').shown, false);
 grid.options.responseHandler({rows: [], sources: [{service: 'portal', state: 'stopped', count: 0}]});
 check('the captive portal stopped counts as running for the line', empty_line(), [true, nobody]);
 grid.options.responseHandler({rows: [], sources: [{service: 'portal', state: 'hidden'}, {service: 'openvpn', state: 'hidden'}]});

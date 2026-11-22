@@ -239,8 +239,9 @@
 
         /*
          * The line under an empty grid: why nobody is listed. Not after a search or a filter by service,
-         * which may find nothing where others are connected; not where the answer is no list of rows; and
-         * not where every service is hidden from this user, which the warning above says already.
+         * which may find nothing where others are connected; not where the answer is no list of rows; not
+         * where a service could not be read, whose card says so and whose sessions are not known; and not
+         * where every service is hidden from this user, which the warning above says already.
          */
         let narrowed = false;
 
@@ -249,13 +250,16 @@
             const shown = (response && Array.isArray(response.sources) ? response.sources : []).filter(function (source) {
                 return source.state !== 'hidden';
             });
+            const unread = shown.some(function (source) {
+                return source.state === 'error';
+            });
             const idle = shown.length > 0 && shown.filter(function (source) {
                 return source.state === 'running' || source.state === 'stopped';
             }).length === 0;
             $('#wo-empty').text(plain(idle ?
                 "{{ lang._('None of these services runs now, so nobody is connected through them: each card says why.') }}" :
                 "{{ lang._('Nobody is connected now through these services.') }}"))
-                .toggle(!narrowed && rows !== null && !rows.length && shown.length > 0);
+                .toggle(!narrowed && rows !== null && !rows.length && shown.length > 0 && !unread);
         }
 
         function user(row) {
