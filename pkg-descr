@@ -1,0 +1,18 @@
+Who Is Online shows who is connected now through the captive portal,
+OpenVPN, IPsec and WireGuard, in one table: the user, the address, since
+when, and the traffic as each service counts it, with a link to each
+service's own page. It reads the sessions from the same actions those
+pages call, live, and keeps nothing. Each service's sessions are shown
+only to a user who may open that service's own page. A captive portal
+login and an OpenVPN client can be disconnected from the table, one at
+a time, by the service's own action; where os-xgs-npu is installed, a
+portal session's connections are dropped on the coprocessor first where
+Cut in hardware is on, and every connection of its addresses is handed
+back to the host once the portal has let the session go.
+
+Plugin Changelog
+================
+
+1.0.0
+
+* Initial release

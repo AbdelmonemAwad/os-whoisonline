@@ -21,5 +21,5 @@ with no backports.
 
 ## Worth knowing before you report
 
-- A class that lets one host starve the others, or that the page shows other than it is applied, is a problem - report it here.
+- A session shown to a user who may not open its service's own page, a Disconnect that reaches a session the user may not disconnect or another than the one named, or a user name, an address or a key shown or logged where it should not be, is a problem - report it here.
 - **Never send a configuration backup.** It holds keys and passwords.

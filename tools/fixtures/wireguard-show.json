@@ -1,0 +1,78 @@
+{
+ "records": [
+  {
+   "if": "wg0",
+   "type": "interface",
+   "public-key": "gp+41RLRciCKheSA33T0uvh+k+BY0zcMhgpPkhrKbfU=",
+   "listen-port": "51820",
+   "fwmark": "off",
+   "endpoint": "51820",
+   "status": "up"
+  },
+  {
+   "if": "wg0",
+   "type": "peer",
+   "public-key": "TbJDSpahVHZKmLOTwjMO9PXbZAEPsF4F9zt425UPO38=",
+   "endpoint": "198.51.100.20:51820",
+   "allowed-ips": "10.0.0.20/32",
+   "latest-handshake": 1795012270,
+   "transfer-rx": 123456,
+   "transfer-tx": 654321,
+   "persistent-keepalive": "off"
+  },
+  {
+   "if": "wg0",
+   "type": "peer",
+   "public-key": "gQfuMK1JFFz7Jboxm65lVKq31QN7V3yTVsg6G27Argk=",
+   "endpoint": "(none)",
+   "allowed-ips": "10.0.0.21/32",
+   "latest-handshake": 1795012000,
+   "transfer-rx": 1,
+   "transfer-tx": 2,
+   "persistent-keepalive": "25"
+  },
+  {
+   "if": "wg0",
+   "type": "peer",
+   "public-key": "Np2Npc3hKWmPrfsqIbJBreTn0j1xzWbCumdxJfu8ZHo=",
+   "endpoint": "203.0.113.22:4500",
+   "allowed-ips": "10.0.0.22/32",
+   "latest-handshake": 1795011999,
+   "transfer-rx": 5,
+   "transfer-tx": 6,
+   "persistent-keepalive": "off"
+  },
+  {
+   "if": "wg0",
+   "type": "peer",
+   "public-key": "xhIm3DjEnO0icmisms8iwIHXmv9AtT2GT8s+OV/4r44=",
+   "endpoint": "(none)",
+   "allowed-ips": "10.0.0.23/32",
+   "latest-handshake": 0,
+   "transfer-rx": 0,
+   "transfer-tx": 0,
+   "persistent-keepalive": "off"
+  },
+  {
+   "if": "wg1",
+   "type": "interface",
+   "public-key": "FscSS3soluzhEvUBR+/uV4HdZbG0MsuwoNY5DAylVBg=",
+   "listen-port": "51821",
+   "fwmark": "off",
+   "endpoint": "51821",
+   "status": "up"
+  },
+  {
+   "if": "wg1",
+   "type": "peer",
+   "public-key": "iYbgyCb+9r25h9zjAAf7wkEY62vAa2XgSPOvZSESxpw=",
+   "endpoint": "[2001:db8:44::1]:51821",
+   "allowed-ips": "10.0.0.0/24,2001:db8:45::/64",
+   "latest-handshake": 1795012200,
+   "transfer-rx": 7000000000,
+   "transfer-tx": 8000000000,
+   "persistent-keepalive": "25"
+  }
+ ],
+ "status": "ok"
+}

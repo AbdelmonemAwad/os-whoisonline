@@ -1,6 +1,6 @@
 # Working on this
 
-A plugin, planned: one table of everyone connected: captive portal, OpenVPN, IPsec and WireGuard sessions side by side.
+A plugin, written, not released: one table of everyone connected - captive portal, OpenVPN, IPsec and WireGuard sessions side by side - each service only for a user who may open its own page, with a Disconnect for a portal session and an OpenVPN client. Its first part is the table and its page; other VPNs come later.
 
 It is one part of the [os-xgs-npu](https://github.com/AbdelmonemAwad/os-xgs-npu) project, and works the same way.
 

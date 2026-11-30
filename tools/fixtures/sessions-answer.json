@@ -1,0 +1,162 @@
+{
+ "sessions": [
+  {
+   "address": "192.0.2.10",
+   "addresses": [
+    "192.0.2.10"
+   ],
+   "bytes_in": 14495162811,
+   "bytes_out": 10861661,
+   "id": "fXoDd0Y3NqMmkrPkDAqguQ==",
+   "kind": "",
+   "service": "portal",
+   "since": 1795011879,
+   "user": "alice",
+   "where": "0"
+  },
+  {
+   "address": "192.0.2.20",
+   "addresses": [
+    "192.0.2.20"
+   ],
+   "bytes_in": 0,
+   "bytes_out": 0,
+   "id": "l+s0/4l3klp1CfiOVdeXuA==",
+   "kind": "address",
+   "service": "portal",
+   "since": 1795010000,
+   "user": "",
+   "where": "0"
+  },
+  {
+   "address": "2001:db8:10::5",
+   "addresses": [
+    "2001:db8:10::5",
+    "2001:db8:10::77"
+   ],
+   "bytes_in": 1500,
+   "bytes_out": 2500,
+   "id": "cjf829Okcm/1Oq/AYByHhA==",
+   "kind": "",
+   "service": "portal",
+   "since": 1795011000,
+   "user": "bob",
+   "where": "0"
+  },
+  {
+   "address": "10.0.0.6",
+   "bytes_in": 4096000,
+   "bytes_out": 8192000,
+   "common_name": "dave-laptop",
+   "id": "udp4:203.0.113.7:51234",
+   "service": "openvpn",
+   "since": 1795010400,
+   "user": "dave",
+   "where": "f4c2b6a0-3d1e-4c5b-9a8f-0e1d2c3b4a59"
+  },
+  {
+   "address": "2001:db8:8::1000",
+   "bytes_in": 1000,
+   "bytes_out": 2000,
+   "common_name": "erin-phone",
+   "id": "udp6:[2001:db8:4::44]:1194",
+   "service": "openvpn",
+   "since": 1795011000,
+   "user": "erin-phone",
+   "where": "f4c2b6a0-3d1e-4c5b-9a8f-0e1d2c3b4a59"
+  },
+  {
+   "address": "10.0.0.100",
+   "bytes_in": 1218080,
+   "bytes_out": 197787764,
+   "id": "5",
+   "service": "ipsec",
+   "since": 1795012220,
+   "user": "frank",
+   "where": "3c8f1a2b-9d4e-4f6a-8b7c-1d2e3f4a5b6c"
+  },
+  {
+   "address": "10.0.0.101",
+   "bytes_in": 15,
+   "bytes_out": 27,
+   "id": "6",
+   "service": "ipsec",
+   "since": 1795008700,
+   "user": "CN=grace",
+   "where": "3c8f1a2b-9d4e-4f6a-8b7c-1d2e3f4a5b6c"
+  },
+  {
+   "address": "203.0.113.80",
+   "bytes_in": 502245972,
+   "bytes_out": 2246120,
+   "id": "3",
+   "service": "ipsec",
+   "since": 1795005100,
+   "user": "203.0.113.80",
+   "where": "con1"
+  },
+  {
+   "address": "198.51.100.20:51820",
+   "bytes_in": 123456,
+   "bytes_out": 654321,
+   "handshake": 1795012270,
+   "id": "TbJDSpahVHZKmLOTwjMO9PXbZAEPsF4F9zt425UPO38=",
+   "service": "wireguard",
+   "since": null,
+   "user": "",
+   "where": "wg0"
+  },
+  {
+   "address": "",
+   "bytes_in": 1,
+   "bytes_out": 2,
+   "handshake": 1795012000,
+   "id": "gQfuMK1JFFz7Jboxm65lVKq31QN7V3yTVsg6G27Argk=",
+   "service": "wireguard",
+   "since": null,
+   "user": "",
+   "where": "wg0"
+  },
+  {
+   "address": "[2001:db8:44::1]:51821",
+   "bytes_in": 7000000000,
+   "bytes_out": 8000000000,
+   "handshake": 1795012200,
+   "id": "iYbgyCb+9r25h9zjAAf7wkEY62vAa2XgSPOvZSESxpw=",
+   "service": "wireguard",
+   "since": null,
+   "user": "",
+   "where": "wg1"
+  }
+ ],
+ "sources": {
+  "ipsec": {
+   "connections": 3,
+   "count": 3,
+   "seconds": 0.1,
+   "state": "running"
+  },
+  "openvpn": {
+   "count": 2,
+   "failed": 1,
+   "seconds": 0.1,
+   "servers": 1,
+   "state": "running"
+  },
+  "portal": {
+   "count": 3,
+   "seconds": 0.1,
+   "state": "running",
+   "zones": 1
+  },
+  "wireguard": {
+   "count": 3,
+   "instances": 2,
+   "peers": 5,
+   "seconds": 0.1,
+   "state": "running"
+  }
+ },
+ "time": 1795012300,
+ "xgs": false
+}

@@ -1,0 +1,75 @@
+#!/bin/sh
+#-
+# SPDX-License-Identifier: BSD-2-Clause
+# Copyright (c) 2026 Abdelmonem Awad <eg2@live.com>
+#
+# Install the Who Is Online plugin from a copy of this repository on the firewall:
+#   sh install/install.sh
+# Safe to run again after an update. Nothing is run by the install, and nothing of it runs between page
+# readings: the page reads the services when it opens and at its Refresh. It keeps nothing, so it has no
+# state directory. No package is needed beside it: Python and PHP are OPNsense's own.
+
+set -e
+HERE=$(cd "$(dirname "$0")/.." && pwd)
+
+# Syntax first, on the tree about to be copied, so nothing with an error is ever copied - as
+# os-blocklists found (2026-10-29). The Python is compiled into a directory of its own, removed after,
+# not beside the tree's files.
+for f in $(find "${HERE}/src" -name '*.php' -o -name '*.inc'); do
+    php -l "$f" > /dev/null
+done
+PYC=$(mktemp -d -t os-whoisonline-check)
+trap 'rm -rf "${PYC}"' EXIT
+for f in $(find "${HERE}/src" -name '*.py'); do
+    PYTHONPYCACHEPREFIX="${PYC}" python3 -m py_compile "$f"
+done
+rm -rf "${PYC}"
+trap - EXIT
+
+# plugin files: src/ maps to /usr/local
+# The public keys a release must be signed with for self-update.py to install it (its SIGNED
+# RELEASES) are the set this tree holds and no other: the installed ones go first, so a key the tree
+# dropped goes with this install.
+rm -rf /usr/local/opnsense/scripts/whoisonline/release-keys
+cp -R "${HERE}/src/" /usr/local/
+chmod 644 /usr/local/opnsense/scripts/whoisonline/release-keys/*.pub
+chmod 755 /usr/local/opnsense/scripts/whoisonline/sessions.py /usr/local/opnsense/scripts/whoisonline/disconnect.py \
+    /usr/local/opnsense/scripts/whoisonline/self-update.py /usr/local/opnsense/scripts/whoisonline/place-menu.sh
+chmod 644 /usr/local/opnsense/scripts/whoisonline/i18n/ui/source.json /usr/local/opnsense/scripts/whoisonline/menu/*.xml
+chmod 644 /usr/local/opnsense/service/conf/actions.d/actions_whoisonline.conf
+
+# The page's place in the menu: the XGS section where os-xgs-npu is installed, Reporting where it is
+# not. place-menu.sh writes the menu file and says which it chose: "xgs" or "own".
+WHERE=$(/usr/local/opnsense/scripts/whoisonline/place-menu.sh)
+
+# what the self-update keeps: the install's commit, its last run
+install -d -m 0755 /usr/local/share/os-whoisonline
+
+# reload configd actions, menu and ACL caches
+service configd restart > /dev/null
+# PHP keeps them in its own temporary directory on 26.7 (/var/lib/php/tmp); /tmp is where they were.
+# And the page as PHP compiled it, so an update is shown at once.
+rm -f /var/lib/php/tmp/opnsense_menu_cache.xml /var/lib/php/tmp/opnsense_acl_cache.json \
+    /tmp/opnsense_menu_cache.xml /tmp/opnsense_acl_cache.json
+find /var/lib/php/cache -maxdepth 1 -iname '*_views_opnsense_whoisonline_*' -delete 2> /dev/null || true
+
+# What this install is, for the self-update: the commit, from a git checkout, or from the
+# .source-commit stamp that an xgs-image-builder image or the self-update leaves in the tree.
+# Without either it is recorded as unknown, and the self-update takes the latest release once.
+REV=; RDATE=; RSRC=unknown
+if [ -e "${HERE}/.git" ] && REV=$(git -C "${HERE}" rev-parse HEAD 2>/dev/null); then
+    RDATE=$(git -C "${HERE}" log -1 --format=%cI 2>/dev/null); RSRC=git
+elif [ -s "${HERE}/.source-commit" ]; then
+    read -r REV RDATE _ < "${HERE}/.source-commit"; RSRC=stamp
+else
+    REV=
+fi
+case ${REV} in *[!0-9a-f]*) REV=; RDATE=; RSRC=unknown ;; esac
+printf '{"commit": "%s", "date": "%s", "source": "%s", "installed_at": %s}\n' \
+    "${REV}" "${RDATE}" "${RSRC}" "$(date +%s)" > /usr/local/share/os-whoisonline/installed.json
+
+if [ "${WHERE}" = xgs ]; then
+    echo "Who Is Online installed: XGS > Who Is Online"
+else
+    echo "Who Is Online installed: Reporting > Who Is Online"
+fi
