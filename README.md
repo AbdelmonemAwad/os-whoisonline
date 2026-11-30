@@ -224,8 +224,10 @@ the checks, run under Python 3.14, PHP 8.5 and node 24 (pyflakes under Python 3.
   nothing copied with a syntax error, nothing run and no state made, the compiled page thrown away and no
   other page's, configd's Disconnect for the web GUI and the administrators only, its reading kept 5 s,
   nothing done by the package's removal in an upgrade;
-- **the self-update** - `tools/test-self-update.py`, 53 checks, as os-blocklists has it, and a repository
-  with no release said as none, not as a failure;
+- **the self-update** - `tools/test-self-update.py`, 67 checks, as os-blocklists has it, and a repository
+  with no release said as none, not as a failure - only where GitHub's page of the latest release leads to
+  the list of releases itself; a redirect to a release's page, one with no Location or to anywhere else, a
+  200 and no answer at all leave the 404 said as before;
 - **the strings** - `tools/check-strings.py`: each of the 68 strings the GUI shows (64 on the page, 2 in
   the menu, 2 in the privileges) is in `source.json`; 26 have their Arabic in opnsense-arabic already, and
   the Arabic of the other 42 is written on a branch of opnsense-arabic, to be merged before this plugin;
@@ -271,8 +273,8 @@ sessions after the service is stopped.
   a handshake 282 s old and gone at the next read, about 312 s; three installations over each other; and
   the removal, nothing left and no `config.xml` saved by any step.
 
-**Again, 2026-11-29 and 2026-11-30**, with os-xgs-npu 0.2.0-alpha.1.3 released, the plugin as on this
-branch before its last change (the self-update's answer with no release, below), the same way:
+**Again, 2026-11-29 and 2026-11-30**, with os-xgs-npu 0.2.0-alpha.1.3 released, the plugin as phase 1
+has it, first without the self-update's answer with no release and then with it (below), the same way:
 
 - **the second XGS 3300** (2026-11-29, 10:11-10:26 and 14:53-15:09 UTC): the installation in 1.7 s, `list`
   in 0.45-0.47 s; the cards as found; the portal zone's 30 s stream, 5957 of 5999 datagrams received in
@@ -285,12 +287,12 @@ branch before its last change (the self-update's answer with no release, below),
   1.65-1.67 s, `list` in 0.40-0.42 s, the four cards and the page's API view (4 cards, 1 row); the lab
   IPsec tunnel's row, in three rounds each run, within the service's readings before and after it, the
   tunnel not restarted; and the removal in 1.21 s, nothing left;
-- **this branch's last change**, on the second XGS 3300 (2026-11-30, 02:23-02:33 UTC): installed in 1.74 s,
+- **with that answer**, on the second XGS 3300 (2026-11-30, 02:23-02:33 UTC): installed in 1.74 s,
   `list` in 0.45-0.46 s; `self-update.py check` with no release published answered "no release is
   published yet" (status `none`), exit 0, in 1.89 s; the portal zone again, the row's In and Out between
   two of the portal's own readings, at once and a minute on, 6000 of 6000 datagrams received, and the
   stopped portal's login disconnected, the last frame 0.238 s after configd's line;
-- **this branch's last change, on the XGS 136** (2026-11-30, 14:34-14:38 UTC): the earlier lab install taken
+- **with that answer, on the XGS 136** (2026-11-30, 14:34-14:38 UTC): the earlier lab install taken
   away by its own `uninstall.sh` in 1.21 s, exit 0, nothing left and `config.xml` unchanged; then the
   branch piped to the appliance with `git archive`, its 26 files equal to the archive's, and installed in
   1.63 s, 16 of 16 files the tree's, XGS: Who Is Online at order 64, `config.xml` unchanged; `list` in
@@ -300,8 +302,12 @@ branch before its last change (the self-update's answer with no release, below),
   answered "no release is published yet" (status `none`), exit 0, three times out of three, in 5.98 s,
   0.19 s and 0.19 s.
 
+That answer then took its present form: no release only where GitHub's page of the latest release leads to
+the list of releases itself (the self-update's checks, above). Read against GitHub on 2026-11-30, that page
+of this repository, which has no release, gives no release, as on the appliances.
+
 Not tested: the page in a browser; a plain OPNsense; a portal session on the XGS 136; an IPv6 address a
-portal session roams to; OpenVPN's TCP and IPv6 clients.
+portal session roams to; OpenVPN's TCP and IPv6 clients; the self-update's present form on an appliance.
 
 ## Installation
 
