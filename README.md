@@ -211,7 +211,8 @@ node 24 (pyflakes under Python 3.11):
   nothing copied with a syntax error, nothing run and no state made, the compiled page thrown away and no
   other page's, configd's Disconnect for the web GUI and the administrators only, its reading kept 5 s,
   nothing done by the package's removal in an upgrade;
-- **the self-update** - `tools/test-self-update.py`, as os-blocklists has it;
+- **the self-update** - `tools/test-self-update.py`, 53 checks, as os-blocklists has it, and a repository
+  with no release said as none, not as a failure;
 - **the strings** - `tools/check-strings.py`: each of the 64 strings the GUI shows is in `source.json`; 23
   have their Arabic in opnsense-arabic already, the other 41 wait for it there;
 - **the rest** - every installed file removed by the uninstaller (`tools/check-uninstall.sh`), `php -l`,
@@ -261,7 +262,8 @@ As os-blocklists: taken by hand, to this repository's **releases** - from **XGS:
 tab, where an os-xgs-npu that lists this plugin is installed, or by running
 `/usr/local/opnsense/scripts/whoisonline/self-update.py` (`check` to ask). A release is installed only as
 its owner signed it (`release.json` and its Ed25519 signature, the public key in `release-keys/`), only
-forward, by the `install/install.sh` it carries. No cron entry runs it.
+forward, by the `install/install.sh` it carries. No cron entry runs it. Until the first release is
+published, a check says "no release is published yet" (status `none`), not a failure.
 
 ## Where it fits
 
