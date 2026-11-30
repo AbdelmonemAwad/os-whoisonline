@@ -289,11 +289,19 @@ branch before its last change (the self-update's answer with no release, below),
   `list` in 0.45-0.46 s; `self-update.py check` with no release published answered "no release is
   published yet" (status `none`), exit 0, in 1.89 s; the portal zone again, the row's In and Out between
   two of the portal's own readings, at once and a minute on, 6000 of 6000 datagrams received, and the
-  stopped portal's login disconnected, the last frame 0.238 s after configd's line.
+  stopped portal's login disconnected, the last frame 0.238 s after configd's line;
+- **this branch's last change, on the XGS 136** (2026-11-30, 14:34-14:38 UTC): the earlier lab install taken
+  away by its own `uninstall.sh` in 1.21 s, exit 0, nothing left and `config.xml` unchanged; then the
+  branch piped to the appliance with `git archive`, its 26 files equal to the archive's, and installed in
+  1.63 s, 16 of 16 files the tree's, XGS: Who Is Online at order 64, `config.xml` unchanged; `list` in
+  0.39-0.41 s, with os-xgs-npu found; the portal "No zone is on.", OpenVPN and WireGuard "No instance
+  runs.", IPsec running with its one connection and no row, as the service had no tunnel up at that time;
+  the page's API view with its 4 cards in 0.46 s; `self-update.py check` with no release published
+  answered "no release is published yet" (status `none`), exit 0, three times out of three, in 5.98 s,
+  0.19 s and 0.19 s.
 
 Not tested: the page in a browser; a plain OPNsense; a portal session on the XGS 136; an IPv6 address a
-portal session roams to; OpenVPN's TCP and IPv6 clients; and on the XGS 136 this branch's last change, the
-self-update's answer with no release, which ran on the second XGS 3300 only.
+portal session roams to; OpenVPN's TCP and IPv6 clients.
 
 ## Installation
 
