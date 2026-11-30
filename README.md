@@ -17,9 +17,10 @@
 
 One table of everyone connected: captive portal, OpenVPN, IPsec and WireGuard sessions side by side.
 
-> **Written, not released (2026-11-20).** The first part is here: the four services read into one table,
+> **Written, not released (2026-11-30).** The first part is here: the four services read into one table,
 > each service only for a user who may open its own page, and a Disconnect for a portal login and an
-> OpenVPN client. It has not run on an appliance yet: what was run is under [What is tested](#what-is-tested).
+> OpenVPN client. It ran on the second XGS 3300 and the XGS 136, both OPNsense 26.7.9_1, on 2026-11-22 and
+> again on 2026-11-29 and 2026-11-30: what ran, and what did not, is under [What is tested](#what-is-tested).
 
 <p align="center"><b>Contents:</b> <a href="#what-it-does">What it does</a> &middot; <a href="#what-it-does-not-do">What it does not do</a> &middot; <a href="#limits">Limits</a> &middot; <a href="#not-yet-and-why">Not yet, and why</a> &middot; <a href="#what-is-tested">What is tested</a> &middot; <a href="#installation">Installation</a> &middot; <a href="#updates">Updates</a> &middot; <a href="#where-it-fits">Where it fits</a> &middot; <a href="#licence">Licence</a></p>
 
@@ -93,8 +94,10 @@ One table of everyone connected: captive portal, OpenVPN, IPsec and WireGuard se
   disconnects the session, and once the zone's table holds none of its addresses (waited for a second at
   a time, 15 s at most) every connection of those addresses is handed back to the host, dropped or still
   forwarded, where pf turns it away as a new connection. The hand-back asks no setting, as os-xgs-npu's
-  does not: with "Cut in hardware" off nothing is dropped, and the hand-back is the cut, by the host, a
-  moment after the portal's answer. An address still in the table after the wait, or one pf could not be
+  does not. With "Cut in hardware" off nothing is dropped first: the session's connections in hardware
+  end at os-xgs-npu's own next pass once the portal has let the session go, or at the hand-back,
+  whichever comes first. On the second XGS 3300 it was os-xgs-npu's pass, before the portal's answer, and
+  the hand-back then found nothing left to hand back (the figures are under Limits). An address still in the table after the wait, or one pf could not be
   asked about, is not handed back; the page says how many, and the system log names them. A drop still
   running at its deadline is waited for, 10 s at most, before the hand-back.
   OpenVPN's clients are not put in hardware - by os-xgs-npu's source a tunnel's interface is no way out
@@ -135,29 +138,39 @@ A Disconnect writes one line to the system log.
   (duplicate-cn) and OpenVPN can find a client only by its common name - an IPv6 one, or any of an
   instance listening for both families - the plugin does not disconnect it: OpenVPN's kill would end every
   client of that name. VPN: OpenVPN: Connection Status ends them all together. A client OpenVPN finds by
-  its real address - an IPv4 one of an instance listening on IPv4 - is ended alone. Which form OpenVPN
-  2.7.9 lists a client's real address in on OPNsense 26.7.9 is from its source, not measured yet.
+  its real address - an IPv4 one of an instance listening on IPv4 - is ended alone. OpenVPN 2.7.9 on
+  OPNsense 26.7.9_1 lists a UDP IPv4 client's real address as `udp4:<IPv4>:<port>`, measured on both
+  appliances on 2026-11-22, and such a client was ended alone, by its real address. The TCP and IPv6
+  forms are from OpenVPN's source, not measured.
 - **IPsec: established sessions.** An IKE session still connecting, or one being replaced in a rekey, is
   no row.
 - **The counts are the services'.** The portal's were whole with os-xgs-npu's overlay on OPNsense 26.7.9_1
-  on the second XGS 3300, and IPsec's on it and on the XGS 136 with tunnel flows on (phase 0's lab, below);
-  OpenVPN's and WireGuard's are not measured yet on an appliance.
-- **Disconnect on an appliance is not measured yet**: the time from the click to the last frame through
-  the coprocessor, with "Cut in hardware" on and off.
+  on the second XGS 3300, and IPsec's on it and on the XGS 136 with tunnel flows on (phase 0's lab, below).
+  This page's rows gave each service's own figures on the appliances: the portal's, IPsec's, OpenVPN's
+  and WireGuard's (below).
+- **Disconnect in hardware is measured on the second XGS 3300 only**, with an IPv4 portal session of a
+  client that also has IPv6 addresses: the last frame through the coprocessor came 0.23 to 0.27 s after
+  configd took the action with "Cut in hardware" on, and 0.66 to 1.13 s after with it off; the action's
+  answer came 2.4 to 4.5 s after, the hand-back's wait included. Not on the XGS 136, and not with an IPv6
+  address the session roamed to.
 
 ## Not yet, and why
 
-- **the page on an appliance and in a browser** - everything below ran away from an appliance; the page
-  has not been opened in either theme or language, and its photographs are to be taken on the lab's
+- **the page in a browser** - its data was read on the appliances through its own API, but the page has
+  not been opened in either theme or language yet; its photographs are to be taken on the lab's
   appliances.
-- **OpenVPN and WireGuard sessions on an appliance** - phase 0's lab had no client for either; their
-  fields are from OPNsense's own scripts, read in their source.
+- **a portal session on the XGS 136, and its Disconnect in hardware there** - no port of the lab's XGS 136
+  is chosen for a portal zone yet: its F1 port is the lab's control path.
+- **an IPv6 address a portal session roams to, in hardware, then Disconnect** - the lab PC has one IPv6
+  address on its link to the second XGS 3300, and the test needs a second one.
+- **a plain OPNsense** - the lab's OPNsense virtual machine could not be started for these runs.
+- **OpenVPN's TCP and IPv6 clients** - only a UDP IPv4 client was tried.
 - **other VPNs** - later, where their plugins are installed.
 
 ## What is tested
 
-On 2026-11-20, from this branch, away from an appliance - the checks, run under Python 3.14, PHP 8.5 and
-node 24 (pyflakes under Python 3.11):
+On 2026-11-20, from this branch, away from an appliance, and again on 2026-11-30 at its last code change -
+the checks, run under Python 3.14, PHP 8.5 and node 24 (pyflakes under Python 3.11):
 
 - **the collector** - `tools/test-sessions.py`, 70 checks on what OPNsense 26.7.9's four actions answer,
   recorded in their shapes in `tools/fixtures/` (every address a documentation one, every key made up): a
@@ -213,8 +226,9 @@ node 24 (pyflakes under Python 3.11):
   nothing done by the package's removal in an upgrade;
 - **the self-update** - `tools/test-self-update.py`, 53 checks, as os-blocklists has it, and a repository
   with no release said as none, not as a failure;
-- **the strings** - `tools/check-strings.py`: each of the 64 strings the GUI shows is in `source.json`; 23
-  have their Arabic in opnsense-arabic already, the other 41 wait for it there;
+- **the strings** - `tools/check-strings.py`: each of the 68 strings the GUI shows (64 on the page, 2 in
+  the menu, 2 in the privileges) is in `source.json`; 26 have their Arabic in opnsense-arabic already, and
+  the Arabic of the other 42 is written on a branch of opnsense-arabic, to be merged before this plugin;
 - **the rest** - every installed file removed by the uninstaller (`tools/check-uninstall.sh`), `php -l`,
   `py_compile` and pyflakes, `sh -n`, `node --check`, XML and JSON, nothing private, no Arabic in the
   code, the copyright line, and the page kit (kit).
@@ -227,10 +241,59 @@ within a minute of the end. 500,000,000 bytes through an IPsec tunnel grew its c
 bytes on the XGS 3300, the tunnel's flow in hardware there, and by 502,245,972 on the XGS 136, and the sum
 of `ipsec list status` was the tunnel's own on both. That lab also found the two portal behaviours this
 page answers above: `list_clients` failing while no zone has run since the update, and listing the
-sessions after the service is stopped. This plugin's own code has not run on an appliance yet.
+sessions after the service is stopped.
 
-Not tested: the plugin on an appliance or a plain OPNsense, the page in a browser, an OpenVPN or WireGuard
-session, and a Disconnect on either.
+**On the appliances, this plugin, 2026-11-22**, installed from a `git archive` of the branch with
+`install/install.sh`, on OPNsense 26.7.9_1 with a build of os-xgs-npu from before its 0.2.0-alpha.1.3:
+
+- **the second XGS 3300** (01:15-01:36 UTC): the installation in 1.7 s, XGS: Who Is Online at order 64,
+  16 of 16 files the tree's, `config.xml` unchanged, and `configctl -f whoisonline list` in 0.45 s; the
+  four cards as found (the portal "No zone is on.", OpenVPN and WireGuard "No instance runs.", IPsec one
+  row); a portal zone on F1, the row's In the portal's own count, read together, with 6000 datagrams of a
+  30 s stream all received; the portal stopped, the client still passing, the card amber with its count of
+  1, and its login disconnected, the last frame 0.249 s after configd's line; Disconnect with "Cut in
+  hardware" on, 4 connections dropped on the coprocessor, the last frame 0.246 s after configd's line, the
+  answer at 4.446 s, and nothing after it; with it off, the last frame at 1.128 s and the answer at
+  4.451 s; an allowed address, an allowed /28 and an allowed MAC address each a row with no Disconnect,
+  and the action refusing them; the lab IPsec tunnel's row within the service's two readings, and the card
+  "strongSwan is not running." with strongSwan stopped; who sees what, by privilege, with users in memory;
+  an OpenVPN server instance's client, its real address `udp4:<IPv4>:<port>`, ended by the plugin by that
+  address, the server listing 0 clients a second after; a WireGuard peer, a row named by the peer, with no
+  Disconnect; 10 requests of the page read the services 4 times; configd's Disconnect refused to a user
+  outside its groups; three installations over each other; the system log the only place of its lines;
+  and the removal, nothing left;
+- **the XGS 136** (later that day, over its F1 port): the installation in 1.65 s and `list` in 0.41 s, with
+  os-xgs-npu found; the lab IPsec tunnel's row equal to `ipsec list status`, and a second IPsec connection
+  from a lab machine with certificates, its user the certificate's name, its row gone once its peer
+  stopped; an OpenVPN client, a row with the server's figures, ended by its real address; the 136's own
+  OpenVPN client instance no row, and its process stopped for a read: the read took 10.47 s and the other
+  services were read all the same; a WireGuard peer, a row with `wireguard show`'s figures, still there at
+  a handshake 282 s old and gone at the next read, about 312 s; three installations over each other; and
+  the removal, nothing left and no `config.xml` saved by any step.
+
+**Again, 2026-11-29 and 2026-11-30**, with os-xgs-npu 0.2.0-alpha.1.3 released, the plugin as on this
+branch before its last change (the self-update's answer with no release, below), the same way:
+
+- **the second XGS 3300** (2026-11-29, 10:11-10:26 and 14:53-15:09 UTC): the installation in 1.7 s, `list`
+  in 0.45-0.47 s; the cards as found; the portal zone's 30 s stream, 5957 of 5999 datagrams received in
+  the first run and 5998 of 5998 in the second; the stopped portal's login disconnected, the last frame
+  0.227 s and 0.242 s after configd's line; Disconnect with "Cut in hardware" on, 6 and 2 connections
+  dropped on the coprocessor, the last frame at 0.268 s and 0.247 s, the answer at 2.444 s and 4.428 s;
+  with it off, the last frame at 0.701 s and 0.660 s, the answer at 3.416 s and 3.412 s, and nothing to
+  hand back; the allowed rows; the lab IPsec tunnel's row, read only; and the removal, nothing left;
+- **the XGS 136** (2026-11-29 10:11-10:16 UTC, and 2026-11-30 00:17-00:22 UTC): the installation in
+  1.65-1.67 s, `list` in 0.40-0.42 s, the four cards and the page's API view (4 cards, 1 row); the lab
+  IPsec tunnel's row, in three rounds each run, within the service's readings before and after it, the
+  tunnel not restarted; and the removal in 1.21 s, nothing left;
+- **this branch's last change**, on the second XGS 3300 (2026-11-30, 02:23-02:33 UTC): installed in 1.74 s,
+  `list` in 0.45-0.46 s; `self-update.py check` with no release published answered "no release is
+  published yet" (status `none`), exit 0, in 1.89 s; the portal zone again, the row's In and Out between
+  two of the portal's own readings, at once and a minute on, 6000 of 6000 datagrams received, and the
+  stopped portal's login disconnected, the last frame 0.238 s after configd's line.
+
+Not tested: the page in a browser; a plain OPNsense; a portal session on the XGS 136; an IPv6 address a
+portal session roams to; OpenVPN's TCP and IPv6 clients; and on the XGS 136 this branch's last change, the
+self-update's answer with no release, which ran on the second XGS 3300 only.
 
 ## Installation
 
