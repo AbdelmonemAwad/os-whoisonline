@@ -1,0 +1,67 @@
+{
+  "contract": 1,
+  "plugin": "os-whoisonline",
+  "scanned": "26.7.10",
+  "files": [
+    "/usr/local/etc/rc.configure_plugins",
+    "/usr/local/etc/rc.d/configd",
+    "/usr/local/opnsense/scripts/firmware/register.php"
+  ],
+  "runtime": [
+    "/usr/local/sbin/configctl",
+    "/var/lib/php/cache"
+  ],
+  "classes": {
+    "OPNsense\\Base\\ApiControllerBase": [
+      "getUserName",
+      "searchRecordsetBase"
+    ],
+    "OPNsense\\Base\\IndexController": [
+      "indexAction"
+    ],
+    "OPNsense\\CaptivePortal\\CaptivePortal": [],
+    "OPNsense\\Core\\ACL": [
+      "isPageAccessible"
+    ],
+    "OPNsense\\Core\\Backend": [
+      "configdRun",
+      "configdpRun"
+    ],
+    "OPNsense\\Core\\Config": [
+      "getInstance",
+      "object"
+    ],
+    "OPNsense\\IPsec\\Swanctl": [],
+    "OPNsense\\OpenVPN\\OpenVPN": [],
+    "OPNsense\\Wireguard\\Client": [],
+    "OPNsense\\Wireguard\\Server": []
+  },
+  "configd": [
+    "captiveportal disconnect",
+    "captiveportal list_clients",
+    "captiveportal status",
+    "ipsec list status",
+    "openvpn connections",
+    "openvpn kill",
+    "wireguard show"
+  ],
+  "javascript": [
+    "UIBootgrid",
+    "ajaxCall",
+    "bootgrid"
+  ],
+  "api": [
+    "captiveportal/session/disconnect",
+    "openvpn/service/kill_session"
+  ],
+  "config": [
+    "OPNsense/OpenVPN/Instances/Instance",
+    "OPNsense/captiveportal/zones/zone"
+  ],
+  "unchecked": {
+    "/usr/local/opnsense/mvc/app/models/OPNsense/XGS/Menu/Menu.xml": "os-xgs-npu's",
+    "/usr/local/opnsense/scripts/xgs": "os-xgs-npu's",
+    "/var/lib/php/tmp/opnsense_acl_cache.json": "OPNsense's ACL cache: core's ACL.php names it in PHP's tempDir at run time. Removed so that this plugin's pages are allowed at once",
+    "/var/lib/php/tmp/opnsense_menu_cache.xml": "OPNsense's menu cache: core's MenuSystem.php names it in PHP's tempDir at run time. Removed so that the menu is read again with this plugin's entries"
+  }
+}
