@@ -2,6 +2,9 @@
 #-
 # SPDX-License-Identifier: BSD-2-Clause
 # Copyright (c) 2026 Abdelmonem Awad <eg2@live.com>
+# Origin: os-whoisonline (https://github.com/AbdelmonemAwad/os-whoisonline). Any copy, port,
+# translation or rewrite of this file, by any person or tool, must keep these lines and the
+# BSD-2-Clause licence text; removing them infringes the author's copyright.
 #
 # Install the Who Is Online plugin from a copy of this repository on the firewall:
 #   sh install/install.sh
@@ -52,6 +55,17 @@ service configd restart > /dev/null
 rm -f /var/lib/php/tmp/opnsense_menu_cache.xml /var/lib/php/tmp/opnsense_acl_cache.json \
     /tmp/opnsense_menu_cache.xml /tmp/opnsense_acl_cache.json
 find /var/lib/php/cache -maxdepth 1 -iname '*_views_opnsense_whoisonline_*' -delete 2> /dev/null || true
+
+# selfcheck: begin - written by os-xgs-npu's tools/selfcheck/generate.py from selfcheck.json
+# The self-check (selfcheck.py), as after every install or update of the plugin: its hooks made runnable, and
+# the check started detached, waiting for an install or update still going on to end - nothing it says, and
+# nothing it does, can stop the install. A part whose assumption broke is switched off, one that was off and
+# holds again switched back on.
+chmod 755 /usr/local/opnsense/scripts/whoisonline/selfcheck.py /usr/local/opnsense/scripts/whoisonline/selfcheck_probe.php \
+    /usr/local/etc/rc.syshook.d/start/50-whoisonline-selfcheck \
+    /usr/local/etc/rc.syshook.d/update/50-whoisonline-selfcheck
+/usr/sbin/daemon -f /usr/local/opnsense/scripts/whoisonline/selfcheck.py --after install --wait > /dev/null 2>&1 || true
+# selfcheck: end
 
 # What this install is, for the self-update: the commit, from a git checkout, or from the
 # .source-commit stamp that an xgs-image-builder image or the self-update leaves in the tree.

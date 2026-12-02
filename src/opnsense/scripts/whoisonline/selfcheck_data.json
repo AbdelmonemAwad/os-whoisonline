@@ -1,0 +1,166 @@
+{
+ "kit": 1,
+ "opnsense": [
+  {
+   "entry": "/usr/local/etc/rc.configure_plugins",
+   "part": null,
+   "section": "files"
+  },
+  {
+   "entry": "/usr/local/etc/rc.d/configd",
+   "part": null,
+   "section": "files"
+  },
+  {
+   "entry": "/usr/local/opnsense/scripts/firmware/register.php",
+   "part": null,
+   "section": "files"
+  },
+  {
+   "entry": "OPNsense\\Base\\ApiControllerBase",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\ApiControllerBase::getUserName",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\ApiControllerBase::searchRecordsetBase",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\IndexController",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\IndexController::indexAction",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\CaptivePortal\\CaptivePortal",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Core\\ACL",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Core\\ACL::isPageAccessible",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Core\\Backend",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Core\\Backend::configdRun",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Core\\Backend::configdpRun",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Core\\Config",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Core\\Config::getInstance",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Core\\Config::object",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\IPsec\\Swanctl",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\OpenVPN\\OpenVPN",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Wireguard\\Client",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Wireguard\\Server",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "captiveportal disconnect",
+   "part": "disconnect",
+   "section": "configd"
+  },
+  {
+   "entry": "captiveportal list_clients",
+   "part": "disconnect",
+   "section": "configd"
+  },
+  {
+   "entry": "captiveportal status",
+   "part": null,
+   "section": "configd"
+  },
+  {
+   "entry": "ipsec list status",
+   "part": null,
+   "section": "configd"
+  },
+  {
+   "entry": "openvpn connections",
+   "part": "disconnect",
+   "section": "configd"
+  },
+  {
+   "entry": "openvpn kill",
+   "part": "disconnect",
+   "section": "configd"
+  },
+  {
+   "entry": "wireguard show",
+   "part": null,
+   "section": "configd"
+  }
+ ],
+ "own": [
+  "/usr/local/etc/cron.d/whoisonline-selfcheck",
+  "/usr/local/etc/rc.syshook.d/start/50-whoisonline-selfcheck",
+  "/usr/local/etc/rc.syshook.d/update/50-whoisonline-selfcheck",
+  "/usr/local/opnsense/mvc/app/library/OPNsense/System/Status/WhoIsOnlineSelfCheckStatus.php",
+  "/usr/local/opnsense/scripts/whoisonline/safemode.py",
+  "/usr/local/opnsense/scripts/whoisonline/selfcheck.py",
+  "/usr/local/opnsense/scripts/whoisonline/selfcheck_core.py",
+  "/usr/local/opnsense/scripts/whoisonline/selfcheck_data.json",
+  "/usr/local/opnsense/scripts/whoisonline/selfcheck_probe.php",
+  "/usr/local/opnsense/service/conf/actions.d/actions_whoisonline.conf"
+ ],
+ "parts": {
+  "disconnect": "the disconnect button"
+ },
+ "plugin": "os-whoisonline",
+ "record": "/var/db/os-whoisonline/selfcheck.json",
+ "services": true,
+ "state_dir": "/var/db/os-whoisonline",
+ "tag": "whoisonline",
+ "title": "Who Is Online"
+}

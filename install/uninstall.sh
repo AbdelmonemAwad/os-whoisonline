@@ -2,6 +2,9 @@
 #-
 # SPDX-License-Identifier: BSD-2-Clause
 # Copyright (c) 2026 Abdelmonem Awad <eg2@live.com>
+# Origin: os-whoisonline (https://github.com/AbdelmonemAwad/os-whoisonline). Any copy, port,
+# translation or rewrite of this file, by any person or tool, must keep these lines and the
+# BSD-2-Clause licence text; removing them infringes the author's copyright.
 #
 # Remove the Who Is Online plugin: its files, its configd actions, its place in the menu, the page as PHP
 # compiled it, and what the self-update keeps. Nothing of it runs between page readings, so there is
@@ -10,6 +13,17 @@
 # (page-reporting-whoisonline), in the users and groups it was given to, which names a page that is gone
 # and is harmless. A Disconnect hands back what it dropped in hardware in the same run, so there is
 # nothing to hand back here.
+
+# selfcheck: begin - written by os-xgs-npu's tools/selfcheck/generate.py from selfcheck.json
+# The self-check (selfcheck.py): a run still going stopped, and its hooks, its hourly look and its line in
+# OPNsense's status removed by their own names. The bracket keeps the pattern from matching a shell that
+# carries this text.
+/bin/pkill -f '/usr/local/opnsense/scripts/[w]hoisonline/selfcheck' 2> /dev/null || true
+rm -f /usr/local/etc/rc.syshook.d/start/50-whoisonline-selfcheck \
+    /usr/local/etc/rc.syshook.d/update/50-whoisonline-selfcheck \
+    /usr/local/etc/cron.d/whoisonline-selfcheck \
+    /usr/local/opnsense/mvc/app/library/OPNsense/System/Status/WhoIsOnlineSelfCheckStatus.php
+# selfcheck: end
 
 # the actions, then everything else src/ lays down
 rm -f /usr/local/opnsense/service/conf/actions.d/actions_whoisonline.conf

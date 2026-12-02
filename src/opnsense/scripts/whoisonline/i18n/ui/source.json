@@ -42,6 +42,7 @@
  "Servers",
  "Service",
  "Since",
+ "Something %1$s relies on in OPNsense changed, found by its check at boot or after an update. Switched off until a later check passes: %2$s. The rest of %1$s works.",
  "Stopped: the clients it let in still pass, nobody new can log in, and no timeout ends them.",
  "The reading of the services failed.",
  "The service is stopped.",

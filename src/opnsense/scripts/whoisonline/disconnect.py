@@ -2,6 +2,9 @@
 #-
 # SPDX-License-Identifier: BSD-2-Clause
 # Copyright (c) 2026 Abdelmonem Awad <eg2@live.com>
+# Origin: os-whoisonline (https://github.com/AbdelmonemAwad/os-whoisonline). Any copy, port,
+# translation or rewrite of this file, by any person or tool, must keep these lines and the
+# BSD-2-Clause licence text; removing them infringes the author's copyright.
 #
 """One session disconnected from the page (configd's `whoisonline disconnect`), through the service's own
 action, as settled point 6 has it: a captive portal session or an OpenVPN client. IPsec's own disconnect
@@ -76,6 +79,9 @@ import sys
 import syslog
 import threading
 import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import safemode                                                          # noqa: E402
 
 CONFIGCTL = '/usr/local/sbin/configctl'
 PFCTL = '/sbin/pfctl'
@@ -500,7 +506,11 @@ def openvpn(instance, real):
 
 def main(argv):
     try:
-        if len(argv) == 3 and argv[0] == 'portal':
+        if safemode.off('disconnect'):
+            # the self-check (selfcheck.py) switched the disconnect off: a service's answer it relies on was not
+            # read as it should be, and a session read wrongly is another's ended
+            out = {'status': 'refused', 'why': 'switched off by the self-check'}
+        elif len(argv) == 3 and argv[0] == 'portal':
             out = portal(argv[1], argv[2])
         elif len(argv) == 3 and argv[0] == 'openvpn':
             out = openvpn(argv[1], argv[2])

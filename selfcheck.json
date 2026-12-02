@@ -1,0 +1,26 @@
+{
+ "selfcheck": 1,
+ "plugin": "os-whoisonline",
+ "scripts": "whoisonline",
+ "tag": "whoisonline",
+ "title": "Who Is Online",
+ "location": "/ui/whoisonline",
+ "status": "WhoIsOnlineSelfCheck",
+ "parts": {
+  "disconnect": {
+   "name": "the disconnect button",
+   "label": "Disconnect",
+   "off": "A disconnect asked from the page is refused, with why. The table of who is online is still read and shown.",
+   "looks": "The captive portal's and OpenVPN's answers read as the table reads them - the session a row names is the one a disconnect ends - and the configd actions they come through."
+  }
+ },
+ "contract": {
+  "configd:captiveportal disconnect": "disconnect",
+  "configd:captiveportal list_clients": "disconnect",
+  "configd:openvpn connections": "disconnect",
+  "configd:openvpn kill": "disconnect",
+  "captiveportal:*": "disconnect"
+ },
+ "skip": [],
+ "models": []
+}
