@@ -152,7 +152,8 @@ jobs:
           # Each file's result counts: under bash -e a failing left side of && does not stop the step,
           # so 'sh -n "$f" && echo' failed only when the last file failed.
           rc=0
-          for f in install/*.sh tools/*.sh pkg/*.sh src/etc/rc.d/* src/etc/rc.syshook.d/**/* src/opnsense/scripts/**/*.sh; do
+          # tests/behaviour/ is sent to a lab appliance by os-xgs-npu's tools/behaviour/run.py.
+          for f in install/*.sh tools/*.sh pkg/*.sh tests/behaviour/*.sh src/etc/rc.d/* src/etc/rc.syshook.d/**/* src/opnsense/scripts/**/*.sh; do
             [ -f "$f" ] || continue
             head -n1 "$f" | grep -q '^#!' || continue
             if sh -n "$f"; then echo "ok $f"; else echo "FAILED $f"; rc=1; fi
