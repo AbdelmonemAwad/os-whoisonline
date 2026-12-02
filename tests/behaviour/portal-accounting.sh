@@ -2,6 +2,9 @@
 #-
 # SPDX-License-Identifier: BSD-2-Clause
 # Copyright (c) 2026 Abdelmonem Awad <eg2@live.com>
+# Origin: os-whoisonline (https://github.com/AbdelmonemAwad/os-whoisonline). Any copy, port,
+# translation or rewrite of this file, by any person or tool, must keep these lines and the
+# BSD-2-Clause licence text; removing them infringes the author's copyright.
 #
 # behaviour: the captive portal's accounting, OPNsense's own (scripts/captiveportal/lib/ipfw.py) on the
 #            ipfw rules its template writes for a zone, counts a client's traffic by its direction: in_bytes

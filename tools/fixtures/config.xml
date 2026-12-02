@@ -2,6 +2,9 @@
 <!--
     SPDX-License-Identifier: BSD-2-Clause
     Copyright (c) 2026 Abdelmonem Awad <eg2@live.com>
+    Origin: os-whoisonline (https://github.com/AbdelmonemAwad/os-whoisonline). Any copy, port,
+    translation or rewrite of this file, by any person or tool, must keep these lines and the
+    BSD-2-Clause licence text; removing them infringes the author's copyright.
 
     The part of a configuration the collector reads, in OPNsense 26.7.9's shape: the captive portal's
     zones - one on (0, Guests) and one off (1, Staff) - and the OpenVPN instances, a server and a client,
