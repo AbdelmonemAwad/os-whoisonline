@@ -77,6 +77,9 @@ import syslog
 import threading
 import time
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import safemode                                                          # noqa: E402
+
 CONFIGCTL = '/usr/local/sbin/configctl'
 PFCTL = '/sbin/pfctl'
 XGS = '/usr/local/opnsense/scripts/xgs'          # os-xgs-npu's scripts: there when it is installed
@@ -500,7 +503,11 @@ def openvpn(instance, real):
 
 def main(argv):
     try:
-        if len(argv) == 3 and argv[0] == 'portal':
+        if safemode.off('disconnect'):
+            # the self-check (selfcheck.py) switched the disconnect off: a service's answer it relies on was not
+            # read as it should be, and a session read wrongly is another's ended
+            out = {'status': 'refused', 'why': 'switched off by the self-check'}
+        elif len(argv) == 3 and argv[0] == 'portal':
             out = portal(argv[1], argv[2])
         elif len(argv) == 3 and argv[0] == 'openvpn':
             out = openvpn(argv[1], argv[2])

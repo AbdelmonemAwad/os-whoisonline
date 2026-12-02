@@ -346,6 +346,29 @@ published, a check says "no release is published yet" (status `none`), not a fai
 
 It is one part of the [os-xgs-npu](https://github.com/AbdelmonemAwad/os-xgs-npu) project, which puts OPNsense on Sophos XGS hardware, and works the way its other plugins do: changes by pull request, a release installed from **XGS: Updates**, its Arabic in [opnsense-arabic](https://github.com/AbdelmonemAwad/opnsense-arabic)'s catalogue. It installs the same on a plain OPNsense, where a Disconnect is the service's own action alone and the page says so.
 
+<!-- selfcheck: begin - written by os-xgs-npu's tools/selfcheck/generate.py from selfcheck.json -->
+
+## Self-check
+
+At boot, after every update of OPNsense and after every install or update of the plugin, Who Is Online looks at
+what it relies on in OPNsense as it is on this firewall now: the files, classes, methods, configd actions and
+templates its `contract.json` names, and what its own checks read (`configctl whoisonline selfcheck` runs it by
+hand). Where something of a part no longer holds, that part alone is switched off - the rest of the plugin
+and the traffic go on - and OPNsense's status, the bell in its header, names it until a later check passes
+again: within the hour, at the next boot or after the next update. Each part switched off is an error line in
+the system log under `whoisonline`, which os-xgs-npu's problem reporter sends, keeps or leaves as its owner chose.
+
+| Part | Switched off | What it looks at |
+|---|---|---|
+| Disconnect | A disconnect asked from the page is refused, with why. The table of who is online is still read and shown. | The captive portal's and OpenVPN's answers read as the table reads them - the session a row names is the one a disconnect ends - and the configd actions they come through. |
+
+The self-checks of all the plugins installed look one after another, never all at once. The record of the
+last one is `/var/db/os-whoisonline/selfcheck.json`. It cannot see what no file and no command shows - how OPNsense
+behaves with real traffic - which os-xgs-npu's behaviour tests look at on a lab appliance before a release
+reaches anyone.
+
+<!-- selfcheck: end -->
+
 ## Licence
 
 BSD 2-Clause - see [LICENSE](LICENSE).

@@ -209,12 +209,13 @@ with tempfile.TemporaryDirectory() as tmp:
     check('install.sh: the commit recorded for the self-update',
           '"commit": "%s"' % COMMIT in (box.read(SHARE + '/installed.json') or ''), True)
     actions = box.read('/usr/local/opnsense/service/conf/actions.d/actions_whoisonline.conf')
-    check('configd\'s actions: list and disconnect, each its script, disconnect with its three words',
+    check('configd\'s actions: list, disconnect and the self-check\'s, each its script, disconnect with its three words',
           re.findall(r'^\[(\w+)\]\ncommand:(\S+)\nparameters:(.*)$', actions, re.M),
-          [('list', SCRIPTS_DIR + '/sessions.py', ''), ('disconnect', SCRIPTS_DIR + '/disconnect.py', '%s %s %s')])
+          [('list', SCRIPTS_DIR + '/sessions.py', ''), ('disconnect', SCRIPTS_DIR + '/disconnect.py', '%s %s %s'),
+           ('selfcheck', SCRIPTS_DIR + '/selfcheck.py', '')])
     check('configd\'s actions: errors:no and script_output on each, as lines of their own',
           [len(re.findall(r'^errors:no$', actions, re.M)), len(re.findall(r'^type:script_output$', actions, re.M))],
-          [2, 2])
+          [3, 3])
     check('configd\'s disconnect: for the web GUI and the administrators only, as OPNsense\'s own IPsec disconnect; '
           'the reading for any caller, as the services\' own listings',
           re.findall(r'^\[(\w+)\][^[]*?^allowed_groups:([\w,]*)$', actions, re.M | re.S),

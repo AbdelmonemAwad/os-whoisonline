@@ -11,6 +11,17 @@
 # and is harmless. A Disconnect hands back what it dropped in hardware in the same run, so there is
 # nothing to hand back here.
 
+# selfcheck: begin - written by os-xgs-npu's tools/selfcheck/generate.py from selfcheck.json
+# The self-check (selfcheck.py): a run still going stopped, and its hooks, its hourly look and its line in
+# OPNsense's status removed by their own names. The bracket keeps the pattern from matching a shell that
+# carries this text.
+/bin/pkill -f '/usr/local/opnsense/scripts/[w]hoisonline/selfcheck' 2> /dev/null || true
+rm -f /usr/local/etc/rc.syshook.d/start/50-whoisonline-selfcheck \
+    /usr/local/etc/rc.syshook.d/update/50-whoisonline-selfcheck \
+    /usr/local/etc/cron.d/whoisonline-selfcheck \
+    /usr/local/opnsense/mvc/app/library/OPNsense/System/Status/WhoIsOnlineSelfCheckStatus.php
+# selfcheck: end
+
 # the actions, then everything else src/ lays down
 rm -f /usr/local/opnsense/service/conf/actions.d/actions_whoisonline.conf
 rm -rf /usr/local/opnsense/scripts/whoisonline
