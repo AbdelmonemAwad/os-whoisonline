@@ -15,7 +15,7 @@
 > install only this project's signed releases. Full notice: [npuforge.org/notice](https://npuforge.org/notice/).
 
 <p align="center">
-  <img alt="status: written, not released" src="https://img.shields.io/badge/status-written%2C%20not%20released-lightgrey.svg?style=flat-square">
+  <a href="https://github.com/AbdelmonemAwad/os-whoisonline/releases/latest"><img alt="the newest release" src="https://img.shields.io/github/v/release/AbdelmonemAwad/os-whoisonline?sort=semver&amp;style=flat-square&amp;label=release&amp;color=8250df"></a>
   <a href="https://github.com/AbdelmonemAwad/os-whoisonline/actions/workflows/checks.yml"><img alt="checks on main" src="https://img.shields.io/github/actions/workflow/status/AbdelmonemAwad/os-whoisonline/checks.yml?branch=main&amp;style=flat-square&amp;label=checks"></a>
   <a href="LICENSE"><img alt="licence: BSD-2-Clause" src="https://img.shields.io/badge/licence-BSD--2--Clause-blue.svg?style=flat-square"></a>
   <a href="#what-is-tested"><img alt="OPNsense 26.7" src="https://img.shields.io/badge/OPNsense-26.7-d94f00.svg?style=flat-square"></a>
@@ -27,7 +27,7 @@
 
 One table of everyone connected: captive portal, OpenVPN, IPsec and WireGuard sessions side by side.
 
-> **Written, not released (2026-11-30).** The first part is here: the four services read into one table,
+> ~~**Written, not released (2026-11-30).**~~ **1.0.0, the first release (2026-12-02).** The first part is here: the four services read into one table,
 > each service only for a user who may open its own page, and a Disconnect for a portal login and an
 > OpenVPN client. It ran on the second XGS 3300 and the XGS 136, both OPNsense 26.7.9_1, on 2026-11-22 and
 > again on 2026-11-29 and 2026-11-30: what ran, and what did not, is under [What is tested](#what-is-tested).
@@ -321,8 +321,9 @@ portal session roams to; OpenVPN's TCP and IPv6 clients; the self-update's prese
 
 ## Installation
 
-It is not in the OPNsense plugin repository, so there is no `pkg install os-whoisonline`, and there is no
-release yet.
+It is not in the OPNsense plugin repository, so there is no `pkg install os-whoisonline`. ~~There is no
+release yet.~~ Its releases, each with its package, are under
+[Releases](https://github.com/AbdelmonemAwad/os-whoisonline/releases).
 
 **From a checkout** of this repository, on the firewall, as root:
 
@@ -340,7 +341,7 @@ settings and keeps no state, so nothing of it stays behind but what any OPNsense
 `config.xml`: its privilege, *Reporting: Who Is Online*, in the users and groups it was given to, which
 names a page that is gone and is harmless. System: Access: Users and Groups take it off.
 
-**From a package**, once there is a release: `tools/make-package.sh` builds it on a firewall, and
+**From a package**, ~~once there is a release~~ attached to each release: `tools/make-package.sh` builds it on a firewall, and
 `release.yml` in a FreeBSD virtual machine for each release, as os-blocklists does.
 
 ## Updates
@@ -349,8 +350,9 @@ As os-blocklists: taken by hand, to this repository's **releases** - from **XGS:
 tab, where an os-xgs-npu that lists this plugin is installed, or by running
 `/usr/local/opnsense/scripts/whoisonline/self-update.py` (`check` to ask). A release is installed only as
 its owner signed it (`release.json` and its Ed25519 signature, the public key in `release-keys/`), only
-forward, by the `install/install.sh` it carries. No cron entry runs it. Until the first release is
-published, a check says "no release is published yet" (status `none`), not a failure.
+forward, by the `install/install.sh` it carries. No cron entry runs it. ~~Until the first release is
+published,~~ Where no release is published, a check says "no release is published yet" (status `none`),
+not a failure.
 
 ## Where it fits
 
