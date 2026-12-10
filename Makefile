@@ -6,7 +6,7 @@
 # BSD-2-Clause licence text; removing them infringes the author's copyright.
 #
 PLUGIN_NAME=		whoisonline
-PLUGIN_VERSION=		1.0.0
+PLUGIN_VERSION=		1.0.1
 PLUGIN_COMMENT=		One table of captive portal, OpenVPN, IPsec and WireGuard sessions
 PLUGIN_MAINTAINER=	eg2@live.com
 
