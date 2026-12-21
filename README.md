@@ -352,10 +352,10 @@ names a page that is gone and is harmless. System: Access: Users and Groups take
 As os-blocklists: taken by hand, to this repository's **releases** - from **XGS: Updates**, its *Plugins*
 tab, where an os-xgs-npu that lists this plugin is installed, or by running
 `/usr/local/opnsense/scripts/whoisonline/self-update.py` (`check` to ask). A release is installed only as
-its owner signed it (`release.json` and its Ed25519 signature, the public key in `release-keys/`), only
-forward, by the `install/install.sh` it carries. No cron entry runs it. ~~Until the first release is
-published,~~ Where no release is published, a check says "no release is published yet" (status `none`),
-not a failure.
+signed with the project's release key (`release.json` and its Ed25519 signature, the public key in
+`release-keys/`), only forward, by the `install/install.sh` it carries. No cron entry runs it. ~~Until
+the first release is published,~~ Where no release is published, a check says "no release is published
+yet" (status `none`), not a failure.
 
 ## Where it fits
 
