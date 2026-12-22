@@ -13,6 +13,11 @@ back to the host once the portal has let the session go.
 Plugin Changelog
 ================
 
+1.0.3
+
+* Self-check kit regenerated: cron looked for by its pid file, not by its
+  name
+
 1.0.2
 
 * The self-check looks again, every 5 seconds for a minute at the most,
