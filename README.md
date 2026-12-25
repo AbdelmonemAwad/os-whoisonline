@@ -30,10 +30,17 @@
 
 One table of everyone connected: captive portal, OpenVPN, IPsec and WireGuard sessions side by side.
 
-> ~~**Written, not released (2026-11-30).**~~ **1.0.0, the first release (2026-12-02).** The first part is here: the four services read into one table,
-> each service only for a user who may open its own page, and a Disconnect for a portal login and an
-> OpenVPN client. It ran on the second XGS 3300 and the XGS 136, both OPNsense 26.7.9_1, on 2026-11-22 and
-> again on 2026-11-29 and 2026-11-30: what ran, and what did not, is under [What is tested](#what-is-tested).
+> **1.0.3, the newest release (2026-12-22).** The first part, released in 1.0.0 (2026-12-02): the four
+> services read into one table, each service only for a user who may open its own page, and a
+> Disconnect for a portal login and an OpenVPN client. It ran on the second XGS 3300 and the XGS 136,
+> both OPNsense 26.7.9_1, on 2026-11-22 and again on 2026-11-29 and 2026-11-30: what ran, and what did
+> not, is under [What is tested](#what-is-tested).
+>
+> The releases since change its [self-check](#self-check): **1.0.1 (2026-12-20)** fails a part when
+> OPNsense writes every block rule of one direction commented out, and carries the stricter origin
+> lines in every source file; **1.0.2 (2026-12-21)** looks again, every 5 seconds for a minute at the
+> most, for configd or cron not running before it warns; **1.0.3 (2026-12-22)** sees cron stopped while
+> jobs it had started still run ([the releases' notes](https://github.com/AbdelmonemAwad/os-whoisonline/releases)).
 
 <p align="center"><b>Contents:</b> <a href="#what-it-does">What it does</a> &middot; <a href="#what-it-does-not-do">What it does not do</a> &middot; <a href="#limits">Limits</a> &middot; <a href="#not-yet-and-why">Not yet, and why</a> &middot; <a href="#what-is-tested">What is tested</a> &middot; <a href="#installation">Installation</a> &middot; <a href="#updates">Updates</a> &middot; <a href="#where-it-fits">Where it fits</a> &middot; <a href="#licence">Licence</a></p>
 
@@ -182,8 +189,10 @@ A Disconnect writes one line to the system log.
 
 ## What is tested
 
-On 2026-11-20, from this branch, away from an appliance, and again on 2026-11-30 at its last code change -
-the checks, run under Python 3.14, PHP 8.5 and node 24 (pyflakes under Python 3.11):
+On 2026-11-20, from the first part's branch ([#1](https://github.com/AbdelmonemAwad/os-whoisonline/pull/1),
+which became 1.0.0), away from an appliance, and again on 2026-11-30 at its last code change - the
+checks, run under Python 3.14, PHP 8.5 and node 24 (pyflakes under Python 3.11); main's checks of
+2026-12-22 gave the same counts, but for the strings (below):
 
 - **the collector** - `tools/test-sessions.py`, 70 checks on what OPNsense 26.7.9's four actions answer,
   recorded in their shapes in `tools/fixtures/` (every address a documentation one, every key made up): a
@@ -243,7 +252,8 @@ the checks, run under Python 3.14, PHP 8.5 and node 24 (pyflakes under Python 3.
   200 and no answer at all leave the 404 said as before;
 - **the strings** - `tools/check-strings.py`: each of the 68 strings the GUI shows (64 on the page, 2 in
   the menu, 2 in the privileges) is in `source.json`; 26 have their Arabic in opnsense-arabic already, and
-  the Arabic of the other 42 is written on a branch of opnsense-arabic, to be merged before this plugin;
+  the Arabic of the other 42 is written on a branch of opnsense-arabic, to be merged before this plugin.
+  In main's checks of 2026-12-22, each of the 69 strings the GUI shows now has its Arabic there;
 - **the rest** - every installed file removed by the uninstaller (`tools/check-uninstall.sh`), `php -l`,
   `py_compile` and pyflakes, `sh -n`, `node --check`, XML and JSON, nothing private, no Arabic in the
   code, the copyright line, and the page kit (kit).
@@ -317,15 +327,27 @@ has it, first without the self-update's answer with no release and then with it 
 
 That answer then took its present form: no release only where GitHub's page of the latest release leads to
 the list of releases itself (the self-update's checks, above). Read against GitHub on 2026-11-30, that page
-of this repository, which has no release, gives no release, as on the appliances.
+of this repository, which had no release then, gave no release, as on the appliances.
+
+The self-check, before each release, as its notes say: on OPNsense 26.7.10 on both appliances on
+2026-12-02, it passed at boot (1.0.0); on the XGS 136 and the second XGS 3300 on 2026-12-06, 7/7 before
+and after the install (1.0.1); on the second XGS 3300 on 2026-12-21, 7/7 before and after, and with
+configd stopped for 10 seconds os-pimd's self-check with the same file waited 12 seconds and passed 7/7
+(1.0.2); on the second XGS 3300 on 2026-12-22, 7/7 before and after the install, and with cron stopped
+while three of its jobs' children ran it said cron is not running after 61 seconds of looking again,
+and counted 7/7 with cron started again (1.0.3).
 
 Not tested: the page in a browser; a plain OPNsense; a portal session on the XGS 136; an IPv6 address a
-portal session roams to; OpenVPN's TCP and IPv6 clients; the self-update's present form on an appliance.
+portal session roams to; OpenVPN's TCP and IPv6 clients; the self-update's present form answering that no
+release is published, on an appliance; and an update from the page's Update button. In its present form
+the self-update took 1.0.2 on the second XGS 3300 on 2026-12-21, run by the runner of XGS: Updates'
+*Plugins* tab, `plugins.py update os-whoisonline`, called from a shell - one of the seven plugins updated
+there that evening ([os-xgs-npu#1409](https://github.com/AbdelmonemAwad/os-xgs-npu/issues/1409)).
 
 ## Installation
 
-It is not in the OPNsense plugin repository, so there is no `pkg install os-whoisonline`. ~~There is no
-release yet.~~ Its releases, each with its package, are under
+It is not in the OPNsense plugin repository, so there is no `pkg install os-whoisonline`. Its releases,
+each with its package, are under
 [Releases](https://github.com/AbdelmonemAwad/os-whoisonline/releases).
 
 **From a checkout** of this repository, on the firewall, as root:
@@ -344,18 +366,17 @@ settings and keeps no state, so nothing of it stays behind but what any OPNsense
 `config.xml`: its privilege, *Reporting: Who Is Online*, in the users and groups it was given to, which
 names a page that is gone and is harmless. System: Access: Users and Groups take it off.
 
-**From a package**, ~~once there is a release~~ attached to each release: `tools/make-package.sh` builds it on a firewall, and
+**From a package**, attached to each release: `tools/make-package.sh` builds it on a firewall, and
 `release.yml` in a FreeBSD virtual machine for each release, as os-blocklists does.
 
 ## Updates
 
 As os-blocklists: taken by hand, to this repository's **releases** - from **XGS: Updates**, its *Plugins*
-tab, where an os-xgs-npu that lists this plugin is installed, or by running
+tab, where an os-xgs-npu that lists this plugin is installed (0.2.0-alpha.2 or later), or by running
 `/usr/local/opnsense/scripts/whoisonline/self-update.py` (`check` to ask). A release is installed only as
 signed with the project's release key (`release.json` and its Ed25519 signature, the public key in
-`release-keys/`), only forward, by the `install/install.sh` it carries. No cron entry runs it. ~~Until
-the first release is published,~~ Where no release is published, a check says "no release is published
-yet" (status `none`), not a failure.
+`release-keys/`), only forward, by the `install/install.sh` it carries. No cron entry runs it. Where no
+release is published, a check says "no release is published yet" (status `none`), not a failure.
 
 ## Where it fits
 
