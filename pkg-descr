@@ -13,6 +13,11 @@ back to the host once the portal has let the session go.
 Plugin Changelog
 ================
 
+1.0.4
+
+* Self-check: no answer switches nothing off; the page says when
+  Disconnect is off
+
 1.0.3
 
 * The self-check sees cron stopped while jobs it had started still run:
