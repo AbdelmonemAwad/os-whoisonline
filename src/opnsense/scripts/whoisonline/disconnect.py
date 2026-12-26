@@ -513,7 +513,7 @@ def main(argv):
         if safemode.off('disconnect'):
             # the self-check (selfcheck.py) switched the disconnect off: a service's answer it relies on was not
             # read as it should be, and a session read wrongly is another's ended
-            out = {'status': 'refused', 'why': 'switched off by the self-check'}
+            out = {'status': 'refused', 'why': 'selfcheck'}
         elif len(argv) == 3 and argv[0] == 'portal':
             out = portal(argv[1], argv[2])
         elif len(argv) == 3 and argv[0] == 'openvpn':

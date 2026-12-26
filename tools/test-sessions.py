@@ -119,6 +119,16 @@ answer = box.collect()
 src = answer['sources']
 check('the answer: the time, os-xgs-npu not here, the four sources in their order',
       (answer['time'], answer['xgs'], list(src)), (NOW, False, ['portal', 'openvpn', 'ipsec', 'wireguard']))
+record = os.path.join(tempfile.mkdtemp(prefix='whoisonline-record-'), 'selfcheck.json')
+was, os.environ['SELFCHECK_RECORD'] = os.environ.get('SELFCHECK_RECORD', ''), record
+said = [answer['selfcheck']]
+for given in ({'off': {'disconnect': {'since': 1}}}, {'off': {}, 'due': {'disconnect': 1}}, {'off': {}}):
+    with open(record, 'w', encoding='utf-8') as handle:
+        json.dump(given, handle)
+    said.append(Box().collect()['selfcheck'])
+os.environ['SELFCHECK_RECORD'] = was
+shutil.rmtree(os.path.dirname(record), ignore_errors=True)
+check('Disconnect as the self-check has it, in the answer: on, off, its switch not done yet, on', said, [None, 'off', 'late', None])
 check('the portal: running, one zone on, three sessions (the zone that is off left out)',
       without(src['portal'], 'seconds'), {'state': 'running', 'zones': 1, 'count': 3})
 check('OpenVPN: running, one server answering, one not, two clients',

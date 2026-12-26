@@ -76,6 +76,16 @@
         }
         /* KIT-JS-END */
 
+        const switched_off = "{{ lang._('switched off by the self-check: something it relies on in OPNsense changed. It is switched on again when a later check passes: every hour, and at the next boot or update.') }}";
+
+        /* a part the self-check has switched off (selfcheck.py), or whose switch is not done yet: said above the
+           sessions; outcome() says it where a Disconnect is refused for it */
+        function say_held(target, part, how) {
+            $(target).text(!how ? '' : plain(part) + ': ' + plain(how === 'late' ?
+                "{{ lang._('not yet switched off, or on again, by the self-check: something it relies on in OPNsense changed. It is tried every hour, and at the next boot or update; until then it may be as it was.') }}" :
+                switched_off)).toggle(!!how);
+        }
+
         const service_text = {
             'portal': "{{ lang._('Captive Portal') }}",
             'openvpn': "{{ lang._('OpenVPN') }}",
@@ -169,6 +179,7 @@
          */
         function draw(data) {
             const $cards = $('#wo-cards').empty();
+            say_held('#wo-held', "{{ lang._('Disconnect') }}", data && data.selfcheck);
             /* no answer the page can read: each service's card says so */
             const sources = data && Array.isArray(data.sources) ? data.sources :
                 $.map(['portal', 'openvpn', 'ipsec', 'wireguard'], function (service) {
@@ -212,6 +223,9 @@
             }
             if (data && data.status === 'refused' && data.why === 'name') {
                 return [BootstrapDialog.TYPE_DANGER, "{{ lang._('Not disconnected: OpenVPN finds this client only by its certificate\'s common name, which its kill cannot take - a name with a colon, or longer than 127 bytes.') }}"];
+            }
+            if (data && data.status === 'refused' && data.why === 'selfcheck') {
+                return [BootstrapDialog.TYPE_WARNING, "{{ lang._('Disconnect') }}" + ': ' + switched_off];
             }
             if (data && data.status === 'disconnected' && data.clients > 1) {
                 return [BootstrapDialog.TYPE_WARNING, "{{ lang._('Disconnected by its certificate\'s common name: OpenVPN ended %s clients of the instance that had it.') }}".replace('%s', count(data.clients))];
@@ -399,6 +413,7 @@
 </script>
 
 <div class="xgs-cards xgs-top" id="wo-cards"></div>
+<div id="wo-held" class="alert alert-warning" role="alert" style="display: none; margin: 0 0 10px;"></div>
 <div id="wo-none" class="text-warning" style="display: none; padding: 0 0 10px;">{{ lang._('You may not open the page of any of these services, so none of their sessions is shown.') }}</div>
 
 <div class="hidden">

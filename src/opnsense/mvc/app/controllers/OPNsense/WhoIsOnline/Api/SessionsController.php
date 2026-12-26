@@ -64,6 +64,7 @@ class SessionsController extends ApiControllerBase
         $result = $this->searchRecordsetBase($view['rows'], ['user', 'address', 'where_name'], 'order', $filter);
         $result['sources'] = $view['sources'];
         $result['xgs'] = $view['xgs'];
+        $result['selfcheck'] = $view['selfcheck'];
         $result['time'] = $view['time'];
         return $result;
     }

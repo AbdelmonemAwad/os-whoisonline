@@ -194,7 +194,7 @@ which became 1.0.0), away from an appliance, and again on 2026-11-30 at its last
 checks, run under Python 3.14, PHP 8.5 and node 24 (pyflakes under Python 3.11); main's checks of
 2026-12-22 gave the same counts, but for the strings (below):
 
-- **the collector** - `tools/test-sessions.py`, 70 checks on what OPNsense 26.7.9's four actions answer,
+- **the collector** - `tools/test-sessions.py`, 71 checks on what OPNsense 26.7.9's four actions answer,
   recorded in their shapes in `tools/fixtures/` (every address a documentation one, every key made up): a
   row for each session with its user, address, start and traffic, an allowed subnet as written, none for a
   zone that is off, a client instance, an IKE session still connecting or a peer silent for more than
@@ -222,7 +222,7 @@ checks, run under Python 3.14, PHP 8.5 and node 24 (pyflakes under Python 3.11);
   - quoted, a name with a space that name - never a name OpenVPN would read as another, `gone` only where
   the instance no longer lists the client; anything that is not a session the service lists refused
   before anything is asked; no signal handler and no timer;
-- **the page's API** - `tools/test-mvc.php`, 58 checks with stand-ins of OPNsense's MVC, its four services'
+- **the page's API** - `tools/test-mvc.php`, 60 checks with stand-ins of OPNsense's MVC, its four services'
   models and its ACL's own `urlMatch()`, with the services' own privileges as their ACL files have them at
   26.7.9: the services read afresh only where the page asks, the ACL asked a service at a time; every
   session and the four cards for a user who may open every page, each named as its service's own page
@@ -231,8 +231,9 @@ checks, run under Python 3.14, PHP 8.5 and node 24 (pyflakes under Python 3.11);
   and only for a user who may call that service's own disconnect; the stopped portal's state; the filter
   by service; each field checked for its form, a subnet among them; an answer that cannot be read said on
   the cards; a model that cannot be read leaving its sessions named by their keys; Disconnect only by
-  POST, only for a session in its service's form, OpenVPN's how and why passed on in their form;
-- **the page's script** - `tools/test-page.js`, 74 checks under node with a stand-in jQuery: the cards
+  POST, only for a session in its service's form, OpenVPN's how and why passed on in their form, and that
+  the self-check has it switched off;
+- **the page's script** - `tools/test-page.js`, 77 checks under node with a stand-in jQuery: the cards
   before a reading, from the grid's own answer in each state, the stopped portal amber, and after an HTTP
   error; the lines about os-xgs-npu and about a user who may see no service; the filter in the grid's
   request, the services read afresh on the first request, at Refresh - the grid's own too - and after a
@@ -240,7 +241,8 @@ checks, run under Python 3.14, PHP 8.5 and node 24 (pyflakes under Python 3.11);
   markup in one shown and never run; Disconnect offered only where the API allows it, asked first - a
   stopped portal's login told it cannot log in again - sent as the session's own, a spinner beside Refresh
   while it runs, said when it fails, when OpenVPN finds the client only by a name others share or cannot
-  take, when it ended more than one, and when the zone still lets some of its addresses through;
+  take, when it ended more than one, when the zone still lets some of its addresses through, and when the
+  self-check has it switched off, which a line above the sessions says too;
 - **the installation** - `tools/test-install.py`, 32 checks in a temporary root: every file laid down with
   its mode and taken away by the removal and by the package's, the menu at XGS 64 or under Reporting,
   nothing copied with a syntax error, nothing run and no state made, the compiled page thrown away and no
@@ -250,10 +252,13 @@ checks, run under Python 3.14, PHP 8.5 and node 24 (pyflakes under Python 3.11);
   with no release said as none, not as a failure - only where GitHub's page of the latest release leads to
   the list of releases itself; a redirect to a release's page, one with no Location or to anywhere else, a
   200 and no answer at all leave the 404 said as before;
-- **the strings** - `tools/check-strings.py`: each of the 68 strings the GUI shows (64 on the page, 2 in
-  the menu, 2 in the privileges) is in `source.json`; 26 have their Arabic in opnsense-arabic already, and
-  the Arabic of the other 42 is written on a branch of opnsense-arabic, to be merged before this plugin.
-  In main's checks of 2026-12-22, each of the 69 strings the GUI shows now has its Arabic there;
+- **the self-check** - `tools/test-selfcheck.py`, 24 checks: the disconnect's part passing on the answers of
+  OPNsense 26.7's actions, and failing where one is not read as the table reads it or an action is gone, of a
+  service this firewall uses alone; no answer, and nothing switched, where configd or the action's program
+  gave none; no disconnect while the part is off; and `tools/test-selfcheck-core.py`, 262 checks of the
+  self-check's common part, written here by os-xgs-npu's self-check kit;
+- **the strings** - `tools/check-strings.py`: each of the 72 strings the GUI shows is in `source.json`;
+  all 72 have their Arabic in opnsense-arabic;
 - **the rest** - every installed file removed by the uninstaller (`tools/check-uninstall.sh`), `php -l`,
   `py_compile` and pyflakes, `sh -n`, `node --check`, XML and JSON, nothing private, no Arabic in the
   code, the copyright line, and the page kit (kit).
@@ -361,8 +366,8 @@ onto `/usr/local`, puts the page in the menu (`place-menu.sh`: XGS with os-xgs-n
 and tells configd. Nothing is run until the page is opened. Safe to run again. No package is needed beside
 it: Python and PHP are OPNsense's own.
 
-`sh install/uninstall.sh` removes its files, its menu entry and the page as PHP compiled it. It has no
-settings and keeps no state, so nothing of it stays behind but what any OPNsense plugin leaves in
+`sh install/uninstall.sh` removes its files, its menu entry, its self-check's record and the page as PHP
+compiled it. It has no settings, so nothing of it stays behind but what any OPNsense plugin leaves in
 `config.xml`: its privilege, *Reporting: Who Is Online*, in the users and groups it was given to, which
 names a page that is gone and is harmless. System: Access: Users and Groups take it off.
 
@@ -390,13 +395,22 @@ At boot, after every update of OPNsense and after every install or update of the
 what it relies on in OPNsense as it is on this firewall now: the files, classes, methods, configd actions and
 templates its `contract.json` names, and what its own checks read (`configctl whoisonline selfcheck` runs it by
 hand). Where something of a part no longer holds, that part alone is switched off - the rest of the plugin
-and the traffic go on - and OPNsense's status, the bell in its header, names it until a later check passes
-again: within the hour, at the next boot or after the next update. Each part switched off is an error line in
-the system log under `whoisonline`, which os-xgs-npu's problem reporter sends, keeps or leaves as its owner chose.
+and the traffic go on - and OPNsense's status, the bell in its header, names it, where it is in use, until a
+later check passes again: within the hour, at the next boot or after the next update. Each part in use that is
+switched off is an error line in the system log under `whoisonline`, which os-xgs-npu's problem reporter sends,
+keeps or leaves as its owner chose.
 
 | Part | Switched off | What it looks at |
 |---|---|---|
-| Disconnect | A disconnect asked from the page is refused, with why. The table of who is online is still read and shown. | The captive portal's and OpenVPN's answers read as the table reads them - the session a row names is the one a disconnect ends - and the configd actions they come through. |
+| Disconnect | A disconnect asked from the page is refused, with why, and the page says so above the sessions. The table of who is online is still read and shown. | Where a zone of the captive portal is on, or this firewall has an OpenVPN server: that service's answers read as the table reads them - the session a row names is the one a disconnect ends - and the configd actions its sessions are listed and ended by. |
+
+Also looked at, each a warning in the system log that switches nothing off: IPsec's and WireGuard's answers,
+which have no disconnect, read as the table reads them (`others-read`), and what else the page uses of OPNsense's.
+
+What cannot be looked at for a while - a library of PHP's or Python's left out in the middle of an
+update, the firewall short of memory or room - is no failure: every part stays as it is, on or off,
+a line in the system log says so, and the next hour looks again. What still fails after three hours of that,
+with the library still left out, has failed.
 
 The self-checks of all the plugins installed look one after another, never all at once. The record of the
 last one is `/var/db/os-whoisonline/selfcheck.json`. It cannot see what no file and no command shows - how OPNsense

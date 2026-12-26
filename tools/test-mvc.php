@@ -397,6 +397,15 @@ namespace {
     check('the grid searched by user, address and where, sorted by the page\'s order', [$out['fields'], $out['sort']],
         [['user', 'address', 'where_name'], 'order']);
     check('os-xgs-npu and the time of the reading passed on', [$out['xgs'], $out['time']], [false, 1795012300]);
+    $kept = Backend::$answers['whoisonline list'];
+    $said = [$out['selfcheck']];
+    foreach (['off', 'late', '<b>', 1] as $how) {
+        Backend::$answers['whoisonline list'] = json_encode(['selfcheck' => $how] + json_decode($kept, true));
+        $said[] = search('root')['selfcheck'];
+    }
+    Backend::$answers['whoisonline list'] = $kept;
+    check('Disconnect switched off by the self-check, or its switch not done yet, passed on; nothing else is', $said,
+        [null, 'off', 'late', null, null]);
 
     $alice = row($out['rows'], 'portal', 1);
     check('a portal login as a row: its zone\'s description, user, address, since, the portal\'s bytes, its page, Disconnect',
@@ -607,6 +616,9 @@ namespace {
     Backend::$answers['whoisonline disconnect'] = json_encode(['status' => 'refused', 'why' => 'name']);
     check('one whose common name OpenVPN\'s kill cannot take: refused, why passed on', disconnect('all', $dave),
         ['status' => 'refused', 'left' => 0, 'why' => 'name']);
+    Backend::$answers['whoisonline disconnect'] = json_encode(['status' => 'refused', 'why' => 'selfcheck']);
+    check('refused while the self-check has Disconnect switched off: passed on, for the page to say so', disconnect('all', $dave),
+        ['status' => 'refused', 'left' => 0, 'why' => 'selfcheck']);
     Backend::$answers['whoisonline disconnect'] = json_encode(['status' => 'failed', 'why' => 'shared', 'by' => '<b>',
         'clients' => '2']);
     check('why only with a refusal and only its words; how and how many only in their form', disconnect('all', $dave),

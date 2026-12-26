@@ -11,9 +11,9 @@
 # rewording these lines, or presenting such a work without them, infringes the author's copyright.
 #
 # Remove the Who Is Online plugin: its files, its configd actions, its place in the menu, the page as PHP
-# compiled it, and what the self-update keeps. Nothing of it runs between page readings, so there is
-# nothing to stop first; it keeps no state and has no settings, so nothing of it is left in /var/db, and
-# in config.xml only what any OPNsense plugin leaves there: its privilege, Reporting: Who Is Online
+# compiled it, what the self-update keeps, and its self-check's record in /var/db/os-whoisonline. Nothing
+# of it but that check runs between page readings, so there is nothing else to stop first; it has no
+# settings, so in config.xml is left only what any OPNsense plugin leaves there: its privilege, Reporting: Who Is Online
 # (page-reporting-whoisonline), in the users and groups it was given to, which names a page that is gone
 # and is harmless. A Disconnect hands back what it dropped in hardware in the same run, so there is
 # nothing to hand back here.
@@ -40,6 +40,8 @@ rm -rf /usr/local/opnsense/mvc/app/controllers/OPNsense/WhoIsOnline
 rm -rf /usr/local/opnsense/mvc/app/views/OPNsense/WhoIsOnline
 rm -rf /usr/local/opnsense/mvc/app/library/OPNsense/WhoIsOnline
 rm -rf /usr/local/share/os-whoisonline
+# the self-check's record
+rm -rf /var/db/os-whoisonline
 service configd restart > /dev/null
 # PHP keeps them in its own temporary directory on 26.7 (/var/lib/php/tmp); /tmp is where they were.
 # And the page as PHP compiled it.

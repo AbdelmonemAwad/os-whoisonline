@@ -108,12 +108,12 @@
   },
   {
    "entry": "captiveportal disconnect",
-   "part": "disconnect",
+   "part": null,
    "section": "configd"
   },
   {
    "entry": "captiveportal list_clients",
-   "part": "disconnect",
+   "part": null,
    "section": "configd"
   },
   {
@@ -128,12 +128,12 @@
   },
   {
    "entry": "openvpn connections",
-   "part": "disconnect",
+   "part": null,
    "section": "configd"
   },
   {
    "entry": "openvpn kill",
-   "part": "disconnect",
+   "part": null,
    "section": "configd"
   },
   {
