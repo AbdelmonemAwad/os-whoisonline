@@ -351,6 +351,15 @@ check('not running grey, with why; an error red, with the service\'s own sentenc
     {cls: '', key: 'IPsec', value: 'not running', sub: 'strongSwan is not running.'},
     {cls: '', key: 'WireGuard', value: '-', sub: 'Not shown: you may not open its page.'}]);
 check('with os-xgs-npu: said', [element('wo-xgs').shown, element('wo-alone').shown], [true, false]);
+/* Disconnect switched off by the self-check, or its switch not done yet: said above the sessions, and gone once it is on */
+const held = ['off', 'late', null].map(function (how) {
+    grid.options.responseHandler({rows: [], xgs: true, selfcheck: how, sources: []});
+    return [element('wo-held').shown, (element('wo-held').text || '').slice(0, 60)];
+});
+check('Disconnect as the self-check has it: said above the sessions while it is off', held, [
+    [true, 'Disconnect: switched off by the self-check: something it rel'],
+    [true, 'Disconnect: not yet switched off, or on again, by the self-c'], [false, '']]);
+check('... above the grid, not in it', volt.indexOf('id="wo-held"') > 0 && volt.indexOf('id="wo-held"') < volt.indexOf('id="grid-sessions"'), true);
 
 grid.options.responseHandler({
     rows: [], xgs: false, sources: [
@@ -501,6 +510,8 @@ for (const [answer, type, message] of [
         'its certificate&#039;s common name, which ' + n(2) + ' clients of the instance share, and its kill would end them all.'],
     [{status: 'refused', why: 'name', left: 0}, 'danger', 'Not disconnected: OpenVPN finds this client only by its ' +
         'certificate&#039;s common name, which its kill cannot take - a name with a colon, or longer than 127 bytes.'],
+    [{status: 'refused', why: 'selfcheck', left: 0}, 'warning', 'Disconnect: switched off by the self-check: something it relies on ' +
+        'in OPNsense changed. It is switched on again when a later check passes: every hour, and at the next boot or update.'],
     [{status: 'disconnected', by: 'name', clients: 3, left: 0}, 'warning', 'Disconnected by its certificate&#039;s common ' +
         'name: OpenVPN ended ' + n(3) + ' clients of the instance that had it.'],
     [{status: 'disconnected', by: 'name', clients: 1, left: 0}, null, null],

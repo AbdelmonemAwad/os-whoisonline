@@ -12,8 +12,13 @@
 switches off, with stand-ins and no OPNsense; the common part is tools/test-selfcheck-core.py's.
 
   - portal-read and openvpn-read through sessions.py's own readers, with configctl a stand-in: answers as
-    OPNsense 26.7 gives them pass, an answer that is not what they read fails, a service not running passes;
+    OPNsense 26.7 gives them (tools/fixtures) pass, an answer that is not what they read fails, a service not
+    running, or not on this firewall, passes, and so does an OpenVPN instance that does not answer;
+  - an action configd gave no answer to - configd away or restarting, the action's program ended with an error, no
+    answer in time - is no answer of the check's, and the page's own reader is as before after it;
+  - an action the disconnect needs that configd no longer has fails, of a service this firewall uses alone;
   - others-read, a warning, the same for IPsec and WireGuard;
+  - in use where a zone is on or an OpenVPN server is there;
   - disconnect.py refuses while the disconnect is off, and goes on when it is back.
 
     python3 tools/test-selfcheck.py
@@ -21,6 +26,7 @@ switches off, with stand-ins and no OPNsense; the common part is tools/test-self
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 
@@ -41,20 +47,101 @@ def ok(cond, what):
         FAILED.append(what)
 
 
-sessions.read_config = lambda path: None
-states = {}
-sessions.SOURCES = tuple((name, (lambda conf, now, name=name: (states.get(name, {'state': 'running'}), [])))
-                         for name, _read in sessions.SOURCES)
-ok(selfcheck.portal_read() == '' and selfcheck.openvpn_read() == '' and selfcheck.others_read() == '',
-   'every source read: all pass')
-states['portal'] = sessions.error('unreadable', '{"rows": "not a list"}')
+def fixture(name):
+    with open(os.path.join(ROOT, 'tools', 'fixtures', name), encoding='utf-8') as handle:
+        return handle.read()
+
+
+ZONE = '<OPNsense><captiveportal><zones><zone><enabled>%s</enabled><zoneid>0</zoneid></zone></zones></captiveportal>%s</OPNsense>'
+SERVER = '<OpenVPN><Instances><Instance uuid="11111111-1111-4111-8111-111111111111"><role>server</role></Instance></Instances></OpenVPN>'
+sessions.CONFIG = os.path.join(WORK, 'config.xml')
+
+
+def configured(zone='1', server=SERVER, text=None):
+    with open(sessions.CONFIG, 'w', encoding='utf-8') as handle:
+        handle.write('<opnsense>%s</opnsense>' % (ZONE % (zone, server)) if text is None else text)
+
+
+SOUND = {'captiveportal status': 'captiveportal is running as pid 4711.\n',
+         'captiveportal list_clients': fixture('portal-list-clients.json'),
+         'openvpn connections client,server': fixture('openvpn-connections.json'),
+         'ipsec list status': fixture('ipsec-list-status.json'), 'wireguard show': fixture('wireguard-show.json')}
+answers, asked_for = dict(SOUND), []
+
+
+def run(argv, timeout=60, **kw):
+    assert argv[:3] == [core.CONFIGCTL, '-w', str(selfcheck.SOCKET_WAIT)], argv
+    words = ' '.join(argv[3:]).strip()
+    asked_for.append(words)
+    said = answers[words]
+    if isinstance(said, Exception):
+        raise said
+    if isinstance(said, tuple):
+        return subprocess.CompletedProcess(argv, *said)
+    return subprocess.CompletedProcess(argv, 0, said, '')
+
+
+def looked(check):
+    try:
+        return check()
+    except core.Unlooked as e:
+        return ('no answer', str(e))
+
+
+core.run = run
+ACTIONS = {'captiveportal': {'list_clients': True, 'disconnect': True}, 'openvpn': {'connections': True, 'kill': True}}
+core.actions = lambda root=None: ACTIONS
+page = sessions.configctl
+configured()
+ok([looked(c) for c in (selfcheck.portal_read, selfcheck.openvpn_read, selfcheck.others_read)] == ['', '', ''],
+   'every source\'s answers, as OPNsense 26.7 gives them, read: all pass')
+answers['captiveportal list_clients'] = '{"rows": "not a list"}'
 ok(selfcheck.portal_read().startswith('portal: unreadable'), 'the portal\'s answer not read as the table reads it: fails')
-states['portal'] = {'state': 'not_running', 'why': 'no_zone'}
-ok(selfcheck.portal_read() == '', 'no zone: passes')
-states['openvpn'] = sessions.error('unreadable', 'garbage')
+answers['captiveportal status'] = 'captiveportal: up since 09:00\n'
+ok(selfcheck.portal_read().startswith('portal: status - captiveportal: up'), 'its status in other words than those read: fails')
+answers.update(SOUND, **{'captiveportal status': 'captiveportal is not running.\n'})
+ok(selfcheck.portal_read() == '', 'the portal stopped: passes')
+answers['openvpn connections client,server'] = 'garbage'
 ok(selfcheck.openvpn_read().startswith('openvpn: unreadable'), 'OpenVPN\'s not read: fails')
-states['wireguard'] = sessions.error('failed')
-ok('wireguard: failed' in selfcheck.others_read(), 'WireGuard\'s not read: the warning says so')
+answers['openvpn connections client,server'] = json.dumps({'server': {'11111111-1111-4111-8111-111111111111': {'status': 'failed'}}})
+ok(selfcheck.openvpn_read() == '', 'an OpenVPN server that does not answer, stopped or starting: read, passes')
+answers['wireguard show'] = '[]'
+ok('wireguard: unreadable' in selfcheck.others_read(), 'WireGuard\'s not read: the warning says so')
+
+answers.update(SOUND)
+for said, what in (((255, '', 'configd socket missing (@/var/run/configd.socket)\n'), 'configd not running'),
+                   ('', 'configd ended before it answered'),
+                   ('Execute error\n', 'the action\'s own program ended with an error'),
+                   (subprocess.TimeoutExpired('configctl', 40), 'no answer in time')):
+    answers['captiveportal list_clients'] = answers['openvpn connections client,server'] = said
+    got = [looked(selfcheck.portal_read), looked(selfcheck.openvpn_read)]
+    ok([g[0] for g in got] == ['no answer', 'no answer'], '%s: no answer, and no failure (%s)' % (what, got[0][1] if got[0] else ''))
+ok(sessions.configctl is page, 'and the page\'s own reader is as before after each')
+
+answers.update(SOUND)
+for command, check, other in (('captiveportal disconnect', selfcheck.portal_read, selfcheck.openvpn_read),
+                              ('openvpn kill', selfcheck.openvpn_read, selfcheck.portal_read)):
+    kind, word = command.split()
+    del ACTIONS[kind][word]
+    ok(check() == 'no such configd action: %s' % command and other() == '',
+       '%s gone from OPNsense fails, and leaves the other service\'s check' % command)
+    if kind == 'captiveportal':
+        configured(zone='0')
+    else:
+        configured(server='')
+    ok(check() == '', 'and where this firewall does not use the service, it passes')
+    configured()
+    ACTIONS[kind][word] = True
+
+for zone, server, want in (('1', '', True), ('0', SERVER, True), ('0', '', False)):
+    configured(zone, server)
+    ok(selfcheck.in_use() == {'disconnect': want}, 'in use: zone %s, OpenVPN server %s' % (zone, bool(server)))
+del asked_for[:]
+ok(selfcheck.portal_read() == selfcheck.openvpn_read() == '' and not asked_for, 'with neither, nothing is asked')
+configured(text='<opnsense><OPNsense>')
+told = [looked(c) for c in (selfcheck.portal_read, selfcheck.openvpn_read, selfcheck.in_use)]
+ok(all(isinstance(t, tuple) and 'cannot be read' in t[1] for t in told), 'a configuration cut short: no answer, and not taken for nothing in use')
+
 part_of = {cid: part for cid, part, _f, _e in core.CHECKS}
 ok(part_of == {'portal-read': 'disconnect', 'openvpn-read': 'disconnect', 'others-read': None},
    'the portal\'s and OpenVPN\'s are the disconnect\'s, the others a warning')
@@ -67,7 +154,7 @@ disconnect.portal = lambda zone, session: asked.append((zone, session)) or {'sta
 printed = []
 disconnect.print = lambda *a, **k: printed.append(a[0])
 disconnect.main(['portal', '0', 'abc'])
-ok(asked == [] and json.loads(printed[-1]) == {'status': 'refused', 'why': 'switched off by the self-check'},
+ok(asked == [] and json.loads(printed[-1]) == {'status': 'refused', 'why': 'selfcheck'},
    'disconnect.py refuses while the disconnect is off')
 os.environ['SELFCHECK_RECORD'] = ''
 disconnect.main(['portal', '0', 'abc'])

@@ -11,8 +11,9 @@
 """The installer, the removal, the package's two scripts and place-menu.sh, run in a temporary root.
 
 As os-configaudit's test: the scripts are run with sh from a copy of the repository in which their
-absolute paths are moved into the temporary root - /usr/local, PHP's /var/lib/php/tmp and
-/var/lib/php/cache, the caches in /tmp - and stand-ins answer for what only a firewall has: service and
+absolute paths are moved into the temporary root - /usr/local, /var/db/os-whoisonline, PHP's
+/var/lib/php/tmp and /var/lib/php/cache, the caches in /tmp - and stand-ins answer for what only a firewall
+has: service and
 configctl, each writing down how it was called. What FreeBSD does otherwise is bridged in the copy: BSD's
 `cp -R dir/` copies what dir holds, written `dir/.` for GNU's cp; BSD's `mktemp -t prefix` takes a prefix,
 which a stand-in gives GNU's mktemp.
@@ -39,6 +40,7 @@ LOCAL = '/usr/local'
 MENU = '/usr/local/opnsense/mvc/app/models/OPNsense/WhoIsOnline/Menu/Menu.xml'
 XGS = '/usr/local/opnsense/mvc/app/models/OPNsense/XGS/Menu/Menu.xml'
 SHARE = '/usr/local/share/os-whoisonline'
+RECORD = '/var/db/os-whoisonline/selfcheck.json'     # the self-check's
 SCRIPTS_DIR = '/usr/local/opnsense/scripts/whoisonline'
 CACHES = ['/var/lib/php/tmp/opnsense_menu_cache.xml', '/var/lib/php/tmp/opnsense_acl_cache.json',
           '/tmp/opnsense_menu_cache.xml', '/tmp/opnsense_acl_cache.json']
@@ -78,7 +80,8 @@ class Box:
             path = os.path.join(self.repo, script)
             text = open(path, encoding='utf-8').read()
             # a path where one starts, not one inside another (/var/lib/php/tmp/ holds /tmp/ too)
-            text = re.sub(r'(?<![\w/.-])(/usr/local/|/var/lib/php/tmp/|/var/lib/php/cache|/tmp/opnsense_)',
+            text = re.sub(r'(?<![\w/.-])(/usr/local/|/var/lib/php/tmp/|/var/lib/php/cache|/tmp/opnsense_'
+                          r'|/var/db/os-whoisonline)',
                           lambda m: self.fake + m.group(1), text)
             text = text.replace('cp -R "${HERE}/src/" ', 'cp -R "${HERE}/src/." ')
             with open(path, 'w', encoding='utf-8', newline='\n') as handle:
@@ -246,9 +249,11 @@ with tempfile.TemporaryDirectory() as tmp:
         box.write(box.fake + path, 'cached')
     os.makedirs(box.fake + SCRIPTS_DIR + '/__pycache__', exist_ok=True)
     box.write(box.fake + SHARE + '/update.json', '{}')
+    box.write(box.fake + RECORD, '{}')
     box.forget()
     rc, out = box.run('install/uninstall.sh')
-    check('uninstall.sh: nothing of the plugin left - files, menu, the self-update\'s, compiled page', box.plugin_files(), [])
+    check('uninstall.sh: nothing of the plugin left - files, menu, the self-update\'s, the self-check\'s record, compiled '
+          'page', box.plugin_files(), [])
     check('uninstall.sh: another page as PHP compiled it left', box.there([OTHER]), [OTHER])
     check('uninstall.sh: configd told', box.called(), ['service configd restart'])
     check('uninstall.sh: said', (rc, out.strip().splitlines()[-1]), (0, 'Who Is Online removed'))
@@ -281,10 +286,11 @@ with tempfile.TemporaryDirectory() as tmp:
         box.write(box.fake + path, 'cached')
     for path in source_files():
         os.remove(box.fake + path)
+    box.write(box.fake + RECORD, '{}')
     box.forget()
     rc, out = box.run('pkg/post-deinstall.sh', env={'PKG_UPGRADE': ''})
     check('post-deinstall.sh: nothing of the plugin left - the menu file, Python\'s caches, the self-update\'s files, '
-          'the compiled page, the empty directories', box.plugin_files(), [])
+          'the self-check\'s record, the compiled page, the empty directories', box.plugin_files(), [])
     check('post-deinstall.sh: configd told, said', (box.called(), out.strip().splitlines()[-1]),
           (['service configd restart'], 'Who Is Online removed'))
 

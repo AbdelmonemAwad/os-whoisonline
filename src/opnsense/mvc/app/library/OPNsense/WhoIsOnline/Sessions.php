@@ -143,6 +143,8 @@ class Sessions
             'sources' => $sources,
             'rows' => $rows,
             'xgs' => is_array($answer) && !empty($answer['xgs']),
+            'selfcheck' => is_array($answer) && in_array($answer['selfcheck'] ?? null, ['off', 'late'], true) ?
+                $answer['selfcheck'] : null,
             'time' => is_array($answer) ? (int)($answer['time'] ?? 0) : 0,
         ];
     }
@@ -151,7 +153,8 @@ class Sessions
      * A disconnect's answer as the page may show it: its status, what was done in hardware, how many
      * addresses the zone still lets through; for OpenVPN how the client was ended (by its real address or
      * its common name) and how many clients OpenVPN ended, and why one was refused - a common name other
-     * clients of the instance share, which OpenVPN's kill would end them all by, or one it cannot take
+     * clients of the instance share, which OpenVPN's kill would end them all by, or one it cannot take - or that
+     * the self-check has Disconnect switched off
      */
     public static function disconnected($answer)
     {
@@ -173,7 +176,7 @@ class Sessions
         if (isset($answer['clients']) && is_int($answer['clients']) && $answer['clients'] >= 0) {
             $out['clients'] = $answer['clients'];
         }
-        if ($out['status'] === 'refused' && in_array($answer['why'] ?? null, ['shared', 'name'], true)) {
+        if ($out['status'] === 'refused' && in_array($answer['why'] ?? null, ['shared', 'name', 'selfcheck'], true)) {
             $out['why'] = $answer['why'];
         }
         return $out;

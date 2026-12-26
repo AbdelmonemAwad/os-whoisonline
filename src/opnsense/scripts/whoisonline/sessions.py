@@ -70,6 +70,9 @@ import sys
 import time
 import xml.etree.ElementTree as ET
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import safemode                                                          # noqa: E402
+
 CONFIGCTL = '/usr/local/sbin/configctl'
 PFCTL = '/sbin/pfctl'
 CONFIG = '/conf/config.xml'
@@ -412,10 +415,16 @@ def wireguard(conf, now):
 SOURCES = (('portal', portal), ('openvpn', openvpn), ('ipsec', ipsec), ('wireguard', wireguard))
 
 
+def switched(part):
+    """What the page says of a part of the plugin (safemode.py): 'off' while the self-check has it switched off, 'late'
+    while switching it, off or on again, is not done yet; None while it is on."""
+    return 'late' if safemode.late(part) else 'off' if safemode.off(part) else None
+
+
 def collect(now=None):
     now = int(time.time()) if now is None else now
     conf = read_config(CONFIG)
-    answer = {'time': now, 'xgs': os.path.isfile(HWDROP), 'sources': {}, 'sessions': []}
+    answer = {'time': now, 'xgs': os.path.isfile(HWDROP), 'selfcheck': switched('disconnect'), 'sources': {}, 'sessions': []}
     for name, read in SOURCES:
         started = time.monotonic()
         try:

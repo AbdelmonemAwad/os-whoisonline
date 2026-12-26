@@ -9,8 +9,9 @@
 # BSD-2-Clause licence text, as the licence's first condition requires. Removing, shortening or
 # rewording these lines, or presenting such a work without them, infringes the author's copyright.
 #
-# Run by pkg(8) after the files of os-whoisonline have been removed. Nothing of the plugin runs between
-# page readings, so nothing was stopped before; it has no settings and keeps no state.
+# Run by pkg(8) after the files of os-whoisonline have been removed. Nothing of the plugin but its
+# self-check runs between page readings, so nothing was stopped before; it has no settings, and keeps
+# nothing but that check's record, which goes here.
 #
 # Should pkg run it in an upgrade, where nothing is to go, PKG_UPGRADE is set: the menu stays, and the
 # new package's post-install writes it again.
@@ -40,9 +41,10 @@ rm -f /var/lib/php/tmp/opnsense_menu_cache.xml /tmp/opnsense_menu_cache.xml
 find /var/lib/php/cache -maxdepth 1 -iname '*_views_opnsense_whoisonline_*' -delete 2> /dev/null || true
 
 # Nor what Python compiles beside a script it imports, which would keep the scripts' directory; nor what
-# the self-update keeps. The plugin's own directories go once empty: pkg removes the files it laid down,
-# and not every directory.
-rm -rf /usr/local/opnsense/scripts/whoisonline/__pycache__ /usr/local/share/os-whoisonline
+# the self-update keeps, nor the self-check's record. The plugin's own directories go once empty: pkg
+# removes the files it laid down, and not every directory.
+rm -rf /usr/local/opnsense/scripts/whoisonline/__pycache__ /usr/local/share/os-whoisonline \
+    /var/db/os-whoisonline
 for d in /usr/local/opnsense/scripts/whoisonline /usr/local/opnsense/mvc/app/library/OPNsense/WhoIsOnline \
     /usr/local/opnsense/mvc/app/controllers/OPNsense/WhoIsOnline /usr/local/opnsense/mvc/app/models/OPNsense/WhoIsOnline \
     /usr/local/opnsense/mvc/app/views/OPNsense/WhoIsOnline; do
