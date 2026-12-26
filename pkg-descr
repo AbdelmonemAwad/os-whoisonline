@@ -15,8 +15,19 @@ Plugin Changelog
 
 1.0.4
 
-* Self-check: no answer switches nothing off; the page says when
-  Disconnect is off
+* OPNsense's backend away, or a command of it that ended with an error,
+  switches nothing off (#19). The portal is looked at where a zone is
+  on, OpenVPN where this firewall has a server
+* The page says above the sessions that the self-check switched
+  Disconnect off, and when it comes back, and where one is refused
+* Removing the plugin takes the self-check's record with it
+* The self-check: what it cannot look at for a while switches nothing
+  off any more, as a library away in the middle of an update, a program
+  that did not end in time or no free memory; after three hours of that
+  it has failed
+* The self-check: after an update of OPNsense it looks once before the
+  reboot, and again when the update is over; two plugins looking in the
+  same minute no longer take each other for an update
 
 1.0.3
 
