@@ -30,7 +30,8 @@ handed back once the zone's table holds none of them - a roaming address waited 
 after the wait not handed back and named; nothing in hardware without os-xgs-npu, without hwdrop.py, or
 for OpenVPN; hwdrop failing, slow or stuck never holding the disconnect up past its deadline, and no
 second step started beside one still running; a session that is gone, in another zone, or gone in
-between, and a portal that does not answer - the drop handed back at once; an OpenVPN client ended by its
+between, and a portal that does not answer - the drop handed back at once; what came in place of a service's
+answer, or that none came in time, in the answer for the page; an OpenVPN client ended by its
 real address in the form 2.7 takes (`udp:` or `tcp:`, by the protocol it is listed with), and by its common
 name only where that finds nothing and no other client of the instance has the name - quoted, so a name
 with a space is that name - never a name OpenVPN would read as another, never several clients for one row,
@@ -56,11 +57,13 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 FIX = os.path.join(HERE, 'fixtures')
+os.environ['SELFCHECK_RECORD'] = ''     # nothing switched off by the self-check, wherever this runs
 
 spec = importlib.util.spec_from_file_location('disconnect', os.path.join(ROOT, 'src/opnsense/scripts/whoisonline/disconnect.py'))
 dc = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(dc)
-REAL_IN_TABLE = dc.in_table
+REAL_IN_TABLE, REAL_CONFIGCTL = dc.in_table, dc.configctl
+LATE = object()         # in place of the portal's answer to its disconnect: none in time
 
 failures = 0
 checks = 0
@@ -366,7 +369,7 @@ class Box:
         self.event('configctl ' + ' '.join(args))
         if args[:2] == ('captiveportal', 'disconnect'):
             found = self.disconnected.get(args[2])
-            return found if found is not None else json.dumps({'terminateCause': 'UNKNOWN'})
+            return None if found is LATE else found if found is not None else json.dumps({'terminateCause': 'UNKNOWN'})
         if args[:2] == ('openvpn', 'kill'):
             if args[3] in self.kills:
                 return self.kills[args[3]]
@@ -584,6 +587,13 @@ try:
     check('the portal not answering the disconnect: failed, what was dropped handed back at once, said',
           (out['status'], out['released'], box.events()[-1], any('did not answer the disconnect' in m for m in box.logged)),
           ('failed', 2, 'release 1,2', True))
+    check('... why, for the page: its answer could not be read, and what came', (out['why'], out['cause'], out['text']),
+          ('the portal did not answer', 'unreadable', 'Execute error'))
+    box = Box(tmp)
+    box.disconnected[ALICE] = LATE
+    status, out = run('portal', '0', ALICE)
+    check('... or no answer in time', (out['status'], out['cause'], 'text' in out, box.events()[-1]),
+          ('failed', 'timeout', False, 'release 1,2'))
     box = Box(tmp)
     status, out = run('portal', '0', 'l+s0/4l3klp1CfiOVdeXuA==')
     check('a zone\'s allowed address: refused - the zone\'s setting, out until the portal starts again were it '
@@ -602,6 +612,16 @@ try:
     status, out = run('portal', '0', ALICE)
     check('the portal\'s sessions unreadable: failed, nothing done', (out['status'], box.events()),
           ('failed', ['configctl captiveportal list_clients 0']))
+    check('... why, for the page, and what came', out, {
+        'status': 'failed', 'why': 'the portal\'s sessions could not be read', 'cause': 'unreadable', 'text': 'Execute error'})
+    box = Box(tmp)
+    del box.answers[('captiveportal', 'list_clients', '0')]
+    status, out = run('portal', '0', ALICE)
+    check('... or no answer in time: nothing done either', (out['cause'], 'text' in out, box.events()),
+          ('timeout', False, ['configctl captiveportal list_clients 0']))
+    check('what came in place of an answer: its first line with something in it, no control character, 120 at most',
+          [dc.unread('', came).get('text') for came in ('', '\n \n', '\n \x1b[31mTraceback \t\nmore', 'x' * 130)],
+          [None, None, '[31mTraceback', 'x' * 120])
     for zone, session in (('0; reboot', ALICE), ('', ALICE), ('0', ''), ('0', 'a b'), ('0', ALICE + '\n'),
                           ('0', "x'y"), ('1234', ALICE), ('0', 'A' * 65)):
         box = Box(tmp)
@@ -730,7 +750,12 @@ try:
     box.kills['udp:203.0.113.7:51234'] = 'Execute error'
     status, out = run('openvpn', INSTANCE, DAVE)
     check('OpenVPN not answering the kill: failed, the client still there', (out, box.ovpn.left()),
-          ({'status': 'failed', 'why': 'OpenVPN did not answer the kill'}, [DAVE, ERIN]))
+          ({'status': 'failed', 'why': 'OpenVPN did not answer the kill', 'cause': 'unreadable', 'text': 'Execute error'},
+           [DAVE, ERIN]))
+    box = Box(tmp)
+    box.kills['udp:203.0.113.7:51234'] = None
+    status, out = run('openvpn', INSTANCE, DAVE)
+    check('... or not in time', (out['status'], out['cause'], 'text' in out), ('failed', 'timeout', False))
     box = Box(tmp)
     status, out = run('openvpn', INSTANCE, 'udp4:203.0.113.8:51234')
     check('a client the instance does not list: gone, nothing killed', (out, box.events()),
@@ -738,7 +763,7 @@ try:
     box = Box(tmp)
     status, out = run('openvpn', '1', 'udp4:203.0.113.7:51234')
     check('an instance whose socket did not answer the listing: failed, not gone, nothing killed', (out, kills(box)),
-          ({'status': 'failed', 'why': 'the instance did not answer'}, []))
+          ({'status': 'failed', 'why': 'the instance did not answer', 'cause': 'unreadable'}, []))
     box = Box(tmp)
     box.answers[('openvpn', 'connections', 'client,server')] = '{}'
     status, out = run('openvpn', INSTANCE, DAVE)
@@ -747,7 +772,8 @@ try:
     box.answers[('openvpn', 'connections', 'client,server')] = 'Execute error'
     status, out = run('openvpn', INSTANCE, DAVE)
     check('OpenVPN\'s sessions unreadable: failed, nothing killed', (out, kills(box)),
-          ({'status': 'failed', 'why': 'OpenVPN\'s sessions could not be read'}, []))
+          ({'status': 'failed', 'why': 'OpenVPN\'s sessions could not be read', 'cause': 'unreadable', 'text': 'Execute error'},
+           []))
     for instance, real in (('a b', DAVE), (INSTANCE, DAVE + ' kill'), (INSTANCE, 'x"y'),
                            (INSTANCE, 'udp4:203.0.113.7:1\nkill 2'), (INSTANCE + ';', DAVE), (INSTANCE, '')):
         box = Box(tmp)
@@ -765,6 +791,19 @@ try:
     status, out = run('portal', '0', ALICE)
     dc.portal = saved
     check('a fault of its own: failed, by its name, exit 0', (status, out), (0, {'status': 'failed', 'why': 'ZeroDivisionError'}))
+
+    # --- configctl itself --------------------------------------------------------------------------------
+
+    configctl = os.path.join(tmp, 'configctl')
+    with open(configctl, 'w') as handle:
+        handle.write('#!/bin/sh\ncase "$2" in\nstatus) echo "Execute error" ;;\nslow) sleep 5 ;;\n'
+                     '*) echo "configd socket missing" >&2; exit 255 ;;\nesac\n')
+    os.chmod(configctl, 0o755)
+    dc.CONFIGCTL, dc.TIMEOUT = configctl, 1
+    check('configctl: what it printed; nothing, with no socket of configd\'s; none in time',
+          [REAL_CONFIGCTL('captiveportal', what) for what in ('status', 'other', 'slow')], ['Execute error\n', '', None])
+    dc.CONFIGCTL = os.path.join(tmp, 'none')
+    check('no configctl: nothing printed', REAL_CONFIGCTL('captiveportal', 'status'), '')
 
     # --- the zone's table, as pfctl shows it ------------------------------------------------------------
 

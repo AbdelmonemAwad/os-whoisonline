@@ -12,7 +12,7 @@
 <menu>
     <!--
         Where os-xgs-npu is not installed: under Reporting, beside Traffic, as a report of who is
-        connected now - not under VPN, as the captive portal is no VPN (settled point 10). No order is
+        connected now - not under VPN, as the captive portal is no VPN. No order is
         given. place-menu.sh copies this file, or xgs.xml, to the plugin's Menu/Menu.xml.
     -->
     <Reporting>

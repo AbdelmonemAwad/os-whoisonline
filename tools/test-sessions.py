@@ -42,6 +42,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 FIX = os.path.join(HERE, 'fixtures')
 NOW = 1795012300
+os.environ['SELFCHECK_RECORD'] = ''     # nothing switched off by the self-check, wherever this runs
 
 spec = importlib.util.spec_from_file_location('sessions', os.path.join(ROOT, 'src/opnsense/scripts/whoisonline/sessions.py'))
 sessions = importlib.util.module_from_spec(spec)
@@ -277,7 +278,7 @@ check('a status that says neither: the portal\'s error, with its words',
       {'state': 'error', 'why': 'status', 'text': 'Action not found.', 'count': 0})
 box = Box(but(('captiveportal', 'list_clients', ''), 'Execute error\n'))
 answer = box.collect()
-check('list_clients failing - its database not yet migrated, as phase 0 found: the portal\'s error, the others read',
+check('list_clients failing - its database not yet migrated, as the lab found: the portal\'s error, the others read',
       (without(answer['sources']['portal'], 'seconds'), [answer['sources'][s]['state'] for s in ('openvpn', 'ipsec', 'wireguard')]),
       ({'state': 'error', 'why': 'unreadable', 'text': 'Execute error', 'count': 0}, ['running'] * 3))
 box = Box(but(('captiveportal', 'list_clients', ''), '[]\n'))

@@ -13,7 +13,7 @@
     <!--
         The page has a privilege of its own. Inside it, each service's sessions are given only to a user
         who may open that service's own page, and its Disconnect only to one who may call that service's
-        own disconnect, by OPNsense's own ACL::isPageAccessible() (settled point 2): configd reads every
+        own disconnect, by OPNsense's own ACL::isPageAccessible(): configd reads every
         service as root, and this privilege alone would show their user names and addresses past theirs.
     -->
     <page-reporting-whoisonline>

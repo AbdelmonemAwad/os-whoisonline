@@ -89,7 +89,9 @@ One table of everyone connected: captive portal, OpenVPN, IPsec and WireGuard se
   a user who may call that service's own disconnect, only for a session the service lists at that
   moment, asked first; configd takes it from the web GUI and the administrators only, as it takes
   OPNsense's own IPsec disconnect. IPsec has none here: its own disconnect ends a whole connection,
-  every road warrior on it; WireGuard has no disconnect at all;
+  every road warrior on it; WireGuard has no disconnect at all. Where the portal or OpenVPN gives no
+  answer that can be read, the page says that the session could not be disconnected and why, as that
+  service's card does: that none came in time, or the first line of what came instead of one;
 - **Disconnect, the portal** - its `captiveportal disconnect` with the reason its Sessions page gives. Not
   on a zone's allowed address or MAC address: that is the zone's setting, whose session the portal makes
   once, as its background process starts, so one disconnected would stay out - a printer, a server - until
@@ -147,7 +149,7 @@ A Disconnect writes one line to the system log.
   last handshake was, and OPNsense's rule calls it online for 300 s after. WireGuard keeps no start time;
   the column shows the last handshake instead.
 - **A stopped portal: who is still let through.** `list_clients` goes on listing the sessions after the
-  portal's service is stopped (phase 0's lab), and the stop leaves the zones' rules and pf tables as they
+  portal's service is stopped (the first lab), and the stop leaves the zones' rules and pf tables as they
   were: this page shows the sessions whose address the zone's table still holds, under the amber card, as
   they still pass. With none, or the sessions not to be read, the card says "not running". A zone that is
   off has no portal rules at all - its interfaces' own rules decide - so its old sessions are no rows.
@@ -167,7 +169,7 @@ A Disconnect writes one line to the system log.
 - **IPsec: established sessions.** An IKE session still connecting, or one being replaced in a rekey, is
   no row.
 - **The counts are the services'.** The portal's were whole with os-xgs-npu's overlay on OPNsense 26.7.9_1
-  on the second XGS 3300, and IPsec's on it and on the XGS 136 with tunnel flows on (phase 0's lab, below).
+  on the second XGS 3300, and IPsec's on it and on the XGS 136 with tunnel flows on (the first lab, below).
   This page's rows gave each service's own figures on the appliances: the portal's, IPsec's, OpenVPN's
   and WireGuard's (below).
 - **Disconnect in hardware is measured on the second XGS 3300 only**, with an IPv4 portal session of a
@@ -178,9 +180,8 @@ A Disconnect writes one line to the system log.
 
 ## Not yet, and why
 
-- **the page in a browser** - its data was read on the appliances through its own API, but the page has
-  not been opened in either theme or language yet; its photographs are to be taken on the lab's
-  appliances.
+- **photographs of the page** - it was opened and used in a browser on the second XGS 3300
+  ([What is tested](#what-is-tested)); its photographs are to be taken on the lab's appliances.
 - **a portal session on the XGS 136, and its Disconnect in hardware there** - no port of the lab's XGS 136
   is chosen for a portal zone yet: its F1 port is the lab's control path.
 - **an IPv6 address a portal session roams to, in hardware, then Disconnect** - the lab PC has one IPv6
@@ -208,7 +209,7 @@ checks, run under Python 3.14, PHP 8.5 and node 24 (pyflakes under Python 3.11);
   that is no answer that service's error with its first line, and the other services read all the same; a
   source that raises, an action that hangs, no configctl; one JSON object printed and exit 0 whatever
   happens, and nothing written;
-- **the disconnect** - `tools/test-disconnect.py`, 85 checks with stand-ins for configctl, pfctl,
+- **the disconnect** - `tools/test-disconnect.py`, 93 checks with stand-ins for configctl, pfctl,
   os-xgs-npu's hwdrop and OpenVPN 2.7.9's management kill - its command-line parser, its split of the
   victim at its colons, the address matched with its protocol and family, every client of a common name:
   the portal's own disconnect with its page's reason, none for a zone's allowed address or MAC address;
@@ -219,12 +220,13 @@ checks, run under Python 3.14, PHP 8.5 and node 24 (pyflakes under Python 3.11);
   for OpenVPN; hwdrop raising, slow, stuck in its driver or waiting for the flow table's lock never holding
   the disconnect past its deadline, a step left at its deadline waited for before the hand-back, and none
   beside one still running; a session gone, in another zone, gone in between, a portal that does not
-  answer - what was dropped handed back at once; an OpenVPN client ended by its real address as 2.7 takes
-  it, by protocol, and by its common name only where that finds nothing and no other client has the name
-  - quoted, a name with a space that name - never a name OpenVPN would read as another, `gone` only where
-  the instance no longer lists the client; anything that is not a session the service lists refused
-  before anything is asked; no signal handler and no timer;
-- **the page's API** - `tools/test-mvc.php`, 60 checks with stand-ins of OPNsense's MVC, its four services'
+  answer - what was dropped handed back at once; what came in place of a service's answer, or that none
+  came in time, passed on; an OpenVPN client ended by its real address as 2.7 takes it, by protocol, and by
+  its common name only where that finds nothing and no other client has the name - quoted, a name with a
+  space that name - never a name OpenVPN would read as another, `gone` only where the instance no longer
+  lists the client; anything that is not a session the service lists refused before anything is asked; no
+  signal handler and no timer;
+- **the page's API** - `tools/test-mvc.php`, 65 checks with stand-ins of OPNsense's MVC, its four services'
   models and its ACL's own `urlMatch()`, with the services' own privileges as their ACL files have them at
   26.7.9: the services read afresh only where the page asks, the ACL asked a service at a time; every
   session and the four cards for a user who may open every page, each named as its service's own page
@@ -233,23 +235,26 @@ checks, run under Python 3.14, PHP 8.5 and node 24 (pyflakes under Python 3.11);
   and only for a user who may call that service's own disconnect; the stopped portal's state; the filter
   by service; each field checked for its form, a subnet among them; an answer that cannot be read said on
   the cards; a model that cannot be read leaving its sessions named by their keys; Disconnect only by
-  POST, only for a session in its service's form, OpenVPN's how and why passed on in their form, and that
-  the self-check has it switched off;
-- **the page's script** - `tools/test-page.js`, 77 checks under node with a stand-in jQuery: the cards
+  POST, only for a session in its service's form, OpenVPN's how and why passed on in their form, what a
+  service that gave no answer said, and that the self-check has it switched off;
+- **the page's script** - `tools/test-page.js`, 82 checks under node with a stand-in jQuery: the cards
   before a reading, from the grid's own answer in each state, the stopped portal amber, and after an HTTP
   error; the lines about os-xgs-npu and about a user who may see no service; the filter in the grid's
   request, the services read afresh on the first request, at Refresh - the grid's own too - and after a
   Disconnect, not on a search, sort or page; the In and Out headers' help; every value written as text,
   markup in one shown and never run; Disconnect offered only where the API allows it, asked first - a
   stopped portal's login told it cannot log in again - sent as the session's own, a spinner beside Refresh
-  while it runs, said when it fails, when OpenVPN finds the client only by a name others share or cannot
-  take, when it ended more than one, when the zone still lets some of its addresses through, and when the
-  self-check has it switched off, which a line above the sessions says too;
+  while it runs, said when it fails, with what the service answered, when OpenVPN finds the client only by
+  a name others share or cannot take, when it ended more than one, when the zone still lets some of its
+  addresses through, and when the self-check has it switched off, which a line above the sessions says too;
 - **the installation** - `tools/test-install.py`, 32 checks in a temporary root: every file laid down with
   its mode and taken away by the removal and by the package's, the menu at XGS 64 or under Reporting,
   nothing copied with a syntax error, nothing run and no state made, the compiled page thrown away and no
   other page's, configd's Disconnect for the web GUI and the administrators only, its reading kept 5 s,
   nothing done by the package's removal in an upgrade;
+- **how a release is laid down** (2026-12-27) - `tools/test-copy-files.py`, 41 checks: each file whole, by a
+  rename, and none of them where the disk has no room for all; the release keys it holds and no other; and what
+  the package's removal takes of a release installed over it;
 - **the self-update** - `tools/test-self-update.py`, 67 checks, as os-blocklists has it, and a repository
   with no release said as none, not as a failure - only where GitHub's page of the latest release leads to
   the list of releases itself; a redirect to a release's page, one with no Location or to anywhere else, a
@@ -265,7 +270,7 @@ checks, run under Python 3.14, PHP 8.5 and node 24 (pyflakes under Python 3.11);
   `py_compile` and pyflakes, `sh -n`, `node --check`, XML and JSON, nothing private, no Arabic in the
   code, the copyright line, and the page kit (kit).
 
-On the appliances, before this code: phase 0's lab ran a prototype of the collector on the second XGS 3300
+On the appliances, before this code: the first lab ran a prototype of the collector on the second XGS 3300
 and the XGS 136 (OPNsense 26.7.9_1, 2026-11-18). Each of the actions answered in 0.09 to 0.15 s. With
 os-xgs-npu's portal clients in hardware and its overlay on, on the XGS 3300, the portal's count of a
 client that moved 13.2 GiB in 30 s grew by 14,592,689,377 bytes - the payload with its IP and TCP headers -
@@ -303,8 +308,8 @@ sessions after the service is stopped.
   a handshake 282 s old and gone at the next read, about 312 s; three installations over each other; and
   the removal, nothing left and no `config.xml` saved by any step.
 
-**Again, 2026-11-29 and 2026-11-30**, with os-xgs-npu 0.2.0-alpha.1.3 released, the plugin as phase 1
-has it, first without the self-update's answer with no release and then with it (below), the same way:
+**Again, 2026-11-29 and 2026-11-30**, with os-xgs-npu 0.2.0-alpha.1.3 released, the plugin as
+it was then, first without the self-update's answer with no release and then with it (below), the same way:
 
 - **the second XGS 3300** (2026-11-29, 10:11-10:26 and 14:53-15:09 UTC): the installation in 1.7 s, `list`
   in 0.45-0.47 s; the cards as found; the portal zone's 30 s stream, 5957 of 5999 datagrams received in
@@ -344,10 +349,20 @@ configd stopped for 10 seconds os-pimd's self-check with the same file waited 12
 while three of its jobs' children ran it said cron is not running after 61 seconds of looking again,
 and counted 7/7 with cron started again (1.0.3).
 
-Not tested: the page in a browser; a plain OPNsense; a portal session on the XGS 136; an IPv6 address a
-portal session roams to; OpenVPN's TCP and IPv6 clients; the self-update's present form answering that no
-release is published, on an appliance; and an update from the page's Update button. In its present form
-the self-update took 1.0.2 on the second XGS 3300 on 2026-12-21, run by the runner of XGS: Updates'
+**A Disconnect that cannot be done**, on the second XGS 3300 with OPNsense 26.7.11 on 2026-12-28, pressed on
+the page's own row of a portal session made for it, 1.0.4 first and then this code. With each of the three,
+1.0.4 said only "It could not be disconnected."; this code adds why:
+
+- the portal's program away: "Captive Portal: Its answer could not be read. Execute error";
+- the program there and giving no answer: "Captive Portal: It did not answer in time.", after 30 seconds;
+- the portal's list away while the row still stands on the page: as the first.
+
+With the program back, the same button ended the session with both: the row went, and the system log had its
+line.
+
+Not tested: a plain OPNsense; a portal session on the XGS 136; an IPv6 address a portal session roams to;
+OpenVPN's TCP and IPv6 clients; the self-update's present form answering that no release is published, on
+an appliance; and an update from the page's Update button. In its present form the self-update took 1.0.2 on the second XGS 3300 on 2026-12-21, run by the runner of XGS: Updates'
 *Plugins* tab, `plugins.py update os-whoisonline`, called from a shell - one of the seven plugins updated
 there that evening ([os-xgs-npu#1409](https://github.com/AbdelmonemAwad/os-xgs-npu/issues/1409)).
 
@@ -365,7 +380,8 @@ sh install/install.sh
 
 It checks the PHP with `php -l` and the Python with `py_compile` before anything is copied, copies `src/`
 onto `/usr/local`, puts the page in the menu (`place-menu.sh`: XGS with os-xgs-npu, Reporting without),
-and tells configd. Nothing is run until the page is opened. Safe to run again. No package is needed beside
+and tells configd. Nothing is run until the page is opened. Safe to run again: where the
+disk has no room for the new files, the ones before stay as they were. No package is needed beside
 it: Python and PHP are OPNsense's own.
 
 `sh install/uninstall.sh` removes its files, its menu entry, its self-check's record and the page as PHP
@@ -414,7 +430,8 @@ update, the firewall short of memory or room - is no failure: every part stays a
 a line in the system log says so, and the next hour looks again. What still fails after three hours of that,
 with the library still left out, has failed.
 
-The self-checks of all the plugins installed look one after another, never all at once. The record of the
+The self-checks of all the plugins installed look one after another, so that they do not load the firewall
+together; one that has waited half an hour for its turn looks all the same. The record of the
 last one is `/var/db/os-whoisonline/selfcheck.json`. It cannot see what no file and no command shows - how OPNsense
 behaves with real traffic - which os-xgs-npu's behaviour tests look at on a lab appliance before a release
 reaches anyone.

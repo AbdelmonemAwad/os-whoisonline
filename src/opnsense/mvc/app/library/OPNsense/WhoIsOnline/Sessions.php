@@ -18,7 +18,7 @@ namespace OPNsense\WhoIsOnline;
  * The collector's answer (scripts/whoisonline/sessions.py, through configd) as the page may show it to the
  * user asking. configd reads every service as root, so a session goes only to a user who may open its
  * service's own page, by OPNsense's own ACL::isPageAccessible() - user names, addresses and the like, past
- * the services' privileges otherwise (settled point 2) - and the Disconnect of a session only to a user who
+ * the services' privileges otherwise - and the Disconnect of a session only to a user who
  * may call its service's own disconnect. A service the user may not open is a card that says so, and
  * nothing of it besides: not its state, not its count.
  *
@@ -32,7 +32,7 @@ class Sessions
      * Each service: its own page, whose privilege decides who sees its sessions, and where the page's
      * search is read from the address (#search=, OPNsense 26.7.9's getUrlHash); and the API its own
      * Disconnect calls, whose privilege decides who may disconnect one of them - none for IPsec, whose
-     * disconnect ends a whole connection, and WireGuard, which has none (settled point 6).
+     * disconnect ends a whole connection, and WireGuard, which has none.
      */
     const SERVICES = [
         'portal' => ['page' => '/ui/captiveportal/session', 'search' => false,
@@ -154,7 +154,8 @@ class Sessions
      * addresses the zone still lets through; for OpenVPN how the client was ended (by its real address or
      * its common name) and how many clients OpenVPN ended, and why one was refused - a common name other
      * clients of the instance share, which OpenVPN's kill would end them all by, or one it cannot take - or that
-     * the self-check has Disconnect switched off
+     * the self-check has Disconnect switched off; where it failed since the service's own answer could not be
+     * read, the cards' word for that and the first line of what came instead
      */
     public static function disconnected($answer)
     {
@@ -178,6 +179,13 @@ class Sessions
         }
         if ($out['status'] === 'refused' && in_array($answer['why'] ?? null, ['shared', 'name', 'selfcheck'], true)) {
             $out['why'] = $answer['why'];
+        }
+        if ($out['status'] === 'failed' && in_array($answer['cause'] ?? null, ['timeout', 'unreadable'], true)) {
+            $out['why'] = $answer['cause'];
+            $said = self::line($answer['text'] ?? '', 120);
+            if ($said !== '') {
+                $out['text'] = $said;
+            }
         }
         return $out;
     }
