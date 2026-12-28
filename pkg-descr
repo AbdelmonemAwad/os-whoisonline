@@ -15,7 +15,15 @@ Plugin Changelog
 
 1.0.5
 
-* A disconnect that failed says what the service answered
+* A disconnect that could not be done names the service and says why:
+  its answer could not be read, or did not come in time, with the first
+  line of what came instead. The page said only "It could not be
+  disconnected."
+* An install or an update that stops in the middle leaves the version
+  before in place and running: each file is laid down whole, by a
+  rename. The package's removal takes what a later release brought too
+* The self-check looks again where its own record is damaged, and says
+  so where the disk is full
 
 1.0.4
 
