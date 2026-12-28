@@ -13,6 +13,10 @@ back to the host once the portal has let the session go.
 Plugin Changelog
 ================
 
+1.0.5
+
+* A disconnect that failed says what the service answered
+
 1.0.4
 
 * OPNsense's backend away, or a command of it that ended with an error,
