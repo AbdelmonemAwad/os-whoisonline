@@ -32,9 +32,9 @@
 
 One table of everyone connected: captive portal, OpenVPN, IPsec and WireGuard sessions side by side.
 
-> **1.0.3, the newest release (2026-12-22).** The first part, released in 1.0.0 (2026-12-02): the four
-> services read into one table, each service only for a user who may open its own page, and a
-> Disconnect for a portal login and an OpenVPN client. It ran on the second XGS 3300 and the XGS 136,
+> **1.0.5, the newest release (2026-12-28),** says why a disconnect could not be done. The first part,
+> released in 1.0.0 (2026-12-02): the four services read into one table, each service only for a user
+> who may open its own page, and a Disconnect for a portal login and an OpenVPN client. It ran on the second XGS 3300 and the XGS 136,
 > both OPNsense 26.7.9_1, on 2026-11-22 and again on 2026-11-29 and 2026-11-30: what ran, and what did
 > not, is under [What is tested](#what-is-tested).
 >
@@ -42,7 +42,8 @@ One table of everyone connected: captive portal, OpenVPN, IPsec and WireGuard se
 > OPNsense writes every block rule of one direction commented out, and carries the stricter origin
 > lines in every source file; **1.0.2 (2026-12-21)** looks again, every 5 seconds for a minute at the
 > most, for configd or cron not running before it warns; **1.0.3 (2026-12-22)** sees cron stopped while
-> jobs it had started still run ([the releases' notes](https://github.com/AbdelmonemAwad/os-whoisonline/releases)).
+> jobs it had started still run; **1.0.4 (2026-12-26)** switches nothing off where OPNsense's backend is
+> away ([the releases' notes](https://github.com/AbdelmonemAwad/os-whoisonline/releases)).
 
 <p align="center"><b>Contents:</b> <a href="#what-it-does">What it does</a> &middot; <a href="#what-it-does-not-do">What it does not do</a> &middot; <a href="#limits">Limits</a> &middot; <a href="#not-yet-and-why">Not yet, and why</a> &middot; <a href="#what-is-tested">What is tested</a> &middot; <a href="#installation">Installation</a> &middot; <a href="#updates">Updates</a> &middot; <a href="#where-it-fits">Where it fits</a> &middot; <a href="#licence">Licence</a></p>
 
