@@ -11,7 +11,7 @@
 # rewording these lines, or presenting such a work without them, infringes the author's copyright.
 #
 """One session disconnected from the page (configd's `whoisonline disconnect`), through the service's own
-action, as settled point 6 has it: a captive portal session or an OpenVPN client. IPsec's own disconnect
+action: a captive portal session or an OpenVPN client. IPsec's own disconnect
 ends a whole connection - every road warrior on it - and WireGuard has none, so neither has the button.
 
     disconnect.py portal <zone> <session id>
@@ -69,7 +69,7 @@ hand-back is not given up beside it.
 
 No other pf state is killed here: the portal's own action kills its address's, as its page's disconnect
 does. OpenVPN's clients are not put in hardware - by os-xgs-npu's source a tunnel's interface is no way
-out the coprocessor can send by, on either appliance (exec-new-p0/os-whoisonline-p0.md, Q4; not measured
+out the coprocessor can send by, on either appliance (not measured
 yet) - so OpenVPN's kill is all there is to its disconnect. Nothing is kept; what was done goes to the
 system log, and the answer is one JSON object, exit status 0.
 """
@@ -98,6 +98,7 @@ SETTLE = 10             # seconds a step left at its deadline is waited for befo
 WAIT = 15               # seconds the portal has to take the session's addresses out of the zone's table
 STEP = 1                # seconds between two looks at the table
 UNKNOWN = 'unknown'     # how many a hardware step dropped or handed back, when it was left or failed
+TEXT_MAX = 120          # of what came in place of an answer, this much of its first line is shown (sessions.py)
 TABLE = '__captiveportal_zone_%s'                # the portal's table of a zone (lib/pf.py)
 # A session's id as the portal makes it - sixteen random bytes in base64 (lib/db.py, add_client) - and a
 # zone's number (0 to 19 in the portal's model); an instance's id - its uuid, or a legacy server's vpnid -
@@ -124,12 +125,14 @@ def say(message):
 
 
 def configctl(*args):
-    """What an action printed, or None when it could not be asked."""
+    """What an action printed, '' where it could not be asked; None where it gave no answer in TIMEOUT."""
     try:
         done = subprocess.run([CONFIGCTL] + list(args), capture_output=True, text=True, errors='replace',
                               timeout=TIMEOUT)
-    except (OSError, subprocess.SubprocessError):
+    except subprocess.TimeoutExpired:
         return None
+    except OSError:
+        return ''
     return done.stdout or ''
 
 
@@ -144,6 +147,18 @@ def text(value):
     if value is None or isinstance(value, (dict, list)):
         return ''
     return str(value).strip()
+
+
+def unread(why, printed=''):
+    """Failed, since a service's answer could not be read: why, and for the page its cards' own word for it
+    (sessions.py) - "timeout" or "unreadable" - with the first line of what came in place of the answer,
+    configd's "Execute error" where the action's program failed."""
+    out = {'status': 'failed', 'why': why, 'cause': 'timeout' if printed is None else 'unreadable'}
+    lines = [''.join(c for c in line if c.isprintable()).strip() for line in (printed or '').splitlines()]
+    came = next((line for line in lines if line), '')
+    if came:
+        out['text'] = came[:TEXT_MAX]
+    return out
 
 
 def printable(value):
@@ -356,9 +371,10 @@ def still_listed(zone, addresses, wait=None):
 def portal(zone, session):
     if not ZONE.fullmatch(zone) or not SESSION.fullmatch(session):
         return {'status': 'refused', 'why': 'not a session the portal makes'}
-    listed = parse(configctl('captiveportal', 'list_clients', zone))
+    printed = configctl('captiveportal', 'list_clients', zone)
+    listed = parse(printed)
     if not isinstance(listed, list):
-        return {'status': 'failed', 'why': 'the portal\'s sessions could not be read'}
+        return unread('the portal\'s sessions could not be read', printed)
     found = next((c for c in listed if isinstance(c, dict) and text(c.get('sessionId')) == session
                   and text(c.get('zoneid')) == zone), None)
     if found is None:
@@ -378,17 +394,18 @@ def portal(zone, session):
 
     # os-xgs-npu by its hwdrop.py itself, as the page tells it: a folder left behind is no os-xgs-npu
     dropped = drop_in_hardware(addresses, HWDROP, note) if os.path.isfile(HWDROP) and addresses else None
-    answer = parse(configctl('captiveportal', 'disconnect', session, 'Admin-Reset'))
+    printed = configctl('captiveportal', 'disconnect', session, 'Admin-Reset')
+    answer = parse(printed)
     # The portal's answer for a session it no longer has: its terminateCause stays UNKNOWN (disconnect.py).
     if not isinstance(answer, dict) or answer.get('terminateCause') == 'UNKNOWN':
         # Not disconnected here - the portal did not answer, or the session had gone in between and its
         # address may be another session's by now: what the coprocessor dropped goes back at once.
-        out = {'status': 'gone' if isinstance(answer, dict) else 'failed', 'notes': notes}
+        out = {'status': 'gone'} if isinstance(answer, dict) else unread('the portal did not answer', printed)
+        out['notes'] = notes
         if dropped is not None:
             out['dropped'] = dropped
             out['released'] = release_in_hardware(addresses, HWDROP, note)
         if not isinstance(answer, dict):
-            out['why'] = 'the portal did not answer'
             note('the portal did not answer the disconnect of the session at %s (zone %s)'
                  % (named(addresses) or 'no address', zone))
         return out
@@ -442,41 +459,43 @@ def by_name(cn):
 
 def clients_of(instance):
     """(the clients the server instance lists now, None) - [] where the instance is not running - or
-    (None, why) when that cannot be read."""
-    data = parse(configctl('openvpn', 'connections', 'client,server'))
+    (None, the answer that says why) when that cannot be read."""
+    printed = configctl('openvpn', 'connections', 'client,server')
+    data = parse(printed)
     if not isinstance(data, dict):
-        return None, 'OpenVPN\'s sessions could not be read'
+        return None, unread('OpenVPN\'s sessions could not be read', printed)
     servers = data.get('server') if isinstance(data.get('server'), dict) else {}
     inst = servers.get(instance)
     if not isinstance(inst, dict):
         return [], None
     if inst.get('status') == 'failed':
-        return None, 'the instance did not answer'
+        return None, unread('the instance did not answer')
     return [c for c in inst.get('client_list') or [] if isinstance(c, dict)], None
 
 
 def kill(instance, victim):
-    """OPNsense's own `openvpn kill`: (its status, how many clients OpenVPN said it ended)."""
-    answer = parse(configctl('openvpn', 'kill', instance, victim))
+    """OPNsense's own `openvpn kill`: (its status, how many clients OpenVPN said it ended, what it printed)."""
+    printed = configctl('openvpn', 'kill', instance, victim)
+    answer = parse(printed)
     if not isinstance(answer, dict):
-        return None, 0
+        return None, 0, printed
     clients = answer.get('clients')
-    return answer.get('status'), clients if isinstance(clients, int) and clients >= 0 else 0
+    return answer.get('status'), clients if isinstance(clients, int) and clients >= 0 else 0, printed
 
 
 def openvpn(instance, real):
     if not INSTANCE.fullmatch(instance) or not REAL.fullmatch(real):
         return {'status': 'refused', 'why': 'not a client OpenVPN lists'}
-    clients, why = clients_of(instance)
+    clients, failed = clients_of(instance)
     if clients is None:
-        return {'status': 'failed', 'why': why}
+        return failed
     found = next((c for c in clients if text(c.get('real_address')) == real), None)
     if found is None:
         return {'status': 'gone'}
     where = 'the OpenVPN client at %s (instance %s)' % (real, instance)
-    status = 'not_found'
+    status, printed = 'not_found', ''
     for victim in by_address(real):
-        status, ended = kill(instance, victim)
+        status, ended, printed = kill(instance, victim)
         if status == 'killed':
             say('Who Is Online: %s disconnected, by its real address' % where)
             return {'status': 'disconnected', 'by': 'address', 'clients': ended}
@@ -494,7 +513,7 @@ def openvpn(instance, real):
             say('Who Is Online: %s not disconnected: OpenVPN finds it only by its common name, which its kill '
                 'cannot take' % where)
             return {'status': 'refused', 'why': 'name'}
-        status, ended = kill(instance, victim)
+        status, ended, printed = kill(instance, victim)
         if status == 'killed':
             say('Who Is Online: %s disconnected, by its common name: %d client(s) ended' % (where, ended))
             return {'status': 'disconnected', 'by': 'name', 'clients': ended}
@@ -504,8 +523,9 @@ def openvpn(instance, real):
         return {'status': 'gone'}
     say('Who Is Online: %s not disconnected: OpenVPN %s' % (
         where, 'did not answer the kill' if status not in ('not_found', 'server_not_found') else 'ended nothing'))
-    return {'status': 'failed', 'why': 'OpenVPN did not end it' if status in ('not_found', 'server_not_found')
-            else 'OpenVPN did not answer the kill'}
+    if status in ('not_found', 'server_not_found'):
+        return {'status': 'failed', 'why': 'OpenVPN did not end it'}
+    return unread('OpenVPN did not answer the kill', printed)
 
 
 def main(argv):

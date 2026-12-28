@@ -21,10 +21,9 @@ page runs it, so a session here is the one that page shows, read a moment apart:
   ipsec      ipsec list status                                      (VPN: IPsec: Status Overview)
   wireguard  wireguard show                                         (VPN: WireGuard: Status)
 
-What makes a row, by settled points of phase 0 (exec-new-p0/os-whoisonline-p0.md, the starred choice of
-each):
+What makes a row:
 
-  - a portal session of a zone that is on. Phase 0's lab found that list_clients fails while no zone has
+  - a portal session of a zone that is on. The first lab found that list_clients fails while no zone has
     run since the update (the portal's database is migrated by its background process only), so a
     configuration without a zone that is on is "not running" before the action is asked. A zone that is
     off has no portal rules at all (captiveportal.inc, captiveportal_auto_rules()): its interfaces' own
@@ -81,7 +80,7 @@ XGS = '/usr/local/opnsense/scripts/xgs'      # os-xgs-npu's scripts: there when 
 # not by its folder, which a removal can leave behind with Python's caches in it
 HWDROP = os.path.join(XGS, 'hwdrop.py')
 TABLE = '__captiveportal_zone_%s'            # the portal's pf table of a zone (lib/pf.py)
-TIMEOUT = 30            # seconds one of OPNsense's actions may take; each took 0.09-0.15 s in phase 0's lab
+TIMEOUT = 30            # seconds one of OPNsense's actions may take; each took 0.09-0.15 s in the first lab
 PF_TIMEOUT = 5          # seconds pfctl may take to show a zone's table
 WG_ONLINE = 300         # a peer is online for 300 s after its last handshake (Wireguard/Api/ServiceController.php)
 TEXT_MAX = 120          # of an answer that is not what it should be, this much of its first line is shown
@@ -237,7 +236,7 @@ def portal(conf, now):
         return (halted if stopped else error(why)), []
     data = parse(said)
     if not isinstance(data, list):
-        # stopped and its sessions not to be read - the database phase 0 found unmigrated, say, which
+        # stopped and its sessions not to be read - the database the first lab found unmigrated, say, which
         # means the portal has not run since the update, so nobody was let in by it since
         return (halted if stopped else error('unreadable', said)), []
     rows = []

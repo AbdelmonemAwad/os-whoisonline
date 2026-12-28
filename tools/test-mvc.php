@@ -623,6 +623,21 @@ namespace {
         'clients' => '2']);
     check('why only with a refusal and only its words; how and how many only in their form', disconnect('all', $dave),
         ['status' => 'failed', 'left' => 0]);
+    $unread = ['why' => 'the portal did not answer', 'cause' => 'unreadable', 'text' => 'Execute error'];
+    $said = ['status' => 'failed', 'left' => 0];
+    $failed = [
+        [['status' => 'failed'] + $unread, $said + ['why' => 'unreadable', 'text' => 'Execute error'],
+            'a service\'s answer unread - the cards\' word for it, and what came'],
+        [['status' => 'failed', 'cause' => 'timeout'], $said + ['why' => 'timeout'], 'none in time'],
+        [['status' => 'failed', 'cause' => 'timeout', 'text' => "two\nlines"], $said + ['why' => 'timeout'],
+            'a text of two lines dropped'],
+        [['status' => 'failed', 'cause' => '<b>', 'text' => 'x'], $said, 'a word that is not theirs'],
+        [['status' => 'gone'] + $unread, ['status' => 'gone'] + $said, 'said of a failed one alone'],
+    ];
+    foreach ($failed as [$answer, $want, $what]) {
+        Backend::$answers['whoisonline disconnect'] = json_encode($answer);
+        check('why it failed: ' . $what, disconnect('all', $dave), $want);
+    }
     Backend::$answers['whoisonline disconnect'] = json_encode(['status' => 'refused', 'why' => 'OpenVPN said <b>no</b>']);
     check('a why that is not one of the page\'s: not passed on', disconnect('all', $dave), ['status' => 'refused', 'left' => 0]);
 

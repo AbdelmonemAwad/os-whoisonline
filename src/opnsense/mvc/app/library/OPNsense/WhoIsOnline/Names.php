@@ -18,7 +18,7 @@ use OPNsense\Core\Config;
 
 /**
  * The names OPNsense's configuration gives where the sessions run, read from the services' own models by
- * the keys each service's own controller uses (settled point 1: the collector reads the sessions, the
+ * the keys each service's own controller uses (the collector reads the sessions, the
  * controller adds the names):
  *
  *   portal     a zone's description by its number            (CaptivePortal/Api/SessionController, zones)

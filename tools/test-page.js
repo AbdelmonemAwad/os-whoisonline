@@ -83,7 +83,7 @@ class Node {
     get text() {
         if (this.raw !== null) {
             /* a textarea's content is text, markup and all, as a browser parses it */
-            return unescape(this.tag === 'textarea' ? this.raw : this.raw.replace(/<[^>]*>/g, ''));
+            return unescape(this.tag === 'textarea' ? this.raw : this.raw.split(/<[^>]*>/).join(''));
         }
         return this.children.map(c => (typeof c === 'string' ? c : c.text)).join('');
     }
@@ -503,6 +503,22 @@ for (const answer of [{status: 'refused'}, {status: 'failed'}, undefined]) {
     dialogs[dialogs.length - 1].callback(true);
     check('Disconnect ' + JSON.stringify(answer) + ': said, and the grid read again', [alerts.length,
         alerts.length ? alerts[0].message : null, element('grid-sessions').reloads], [1, 'It could not be disconnected.', reloads + 1]);
+}
+/* a service whose answer could not be read: named, with why, as its card says it */
+for (const [row, answer, message] of [
+    [alice, {status: 'failed', why: 'unreadable', text: 'Execute error', left: 0},
+        'It could not be disconnected. Captive Portal: Its answer could not be read. Execute error'],
+    [alice, {status: 'failed', why: 'timeout', left: 0}, 'It could not be disconnected. Captive Portal: It did not answer in time.'],
+    [dave, {status: 'failed', why: 'unreadable', left: 0}, 'It could not be disconnected. OpenVPN: Its answer could not be read.'],
+    [dave, {status: 'failed', why: 'unreadable', text: '<b>x</b>', left: 0},
+        'It could not be disconnected. OpenVPN: Its answer could not be read. &lt;b&gt;x&lt;/b&gt;'],
+    [dave, {status: 504, why: 'unreadable'}, 'It could not be disconnected.']]) {
+    alerts.length = 0;
+    disconnect.method({}, {getData: () => row});
+    answers['/api/whoisonline/sessions/disconnect'] = answer;
+    dialogs[dialogs.length - 1].callback(true);
+    check('Disconnect ' + JSON.stringify(answer) + ' of ' + row.service + ': said with what the service answered',
+        alerts.length ? [alerts[0].type, alerts[0].message] : null, ['danger', message]);
 }
 /* OpenVPN's answers: a client found only by a common name others share, or one the kill cannot take */
 for (const [answer, type, message] of [

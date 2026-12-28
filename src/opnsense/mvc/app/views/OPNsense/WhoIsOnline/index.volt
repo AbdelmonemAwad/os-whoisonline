@@ -161,7 +161,7 @@
          * Whether the grid's next request asks for the services read afresh. Each search, sort and page of
          * the grid is a request of its own, and configd keeps the reading 5 s for them (the action's
          * cache_ttl); the page reads afresh when it opens - the grid's first request - at Refresh, and
-         * after a Disconnect (settled point 7).
+         * after a Disconnect.
          */
         let fresh = true;
 
@@ -172,7 +172,7 @@
         }
 
         /*
-         * Four cards, one for each service (settled point 1): how many are connected through it, or that it
+         * Four cards, one for each service: how many are connected through it, or that it
          * is not running, could not be read, or is not shown to this user, who may not open its page - and
          * for the captive portal stopped with clients it let in still passing, amber: Services' stop ends
          * its web servers and its background process, not its rules.
@@ -215,9 +215,9 @@
          * session ended as asked and nothing more is to be said. OpenVPN finds a client by its common name
          * only where its real address has no form OpenVPN's kill takes (an IPv6 one, say), and ends every
          * client with that name: the plugin then refuses a name other clients share, and one the kill
-         * cannot take.
+         * cannot take. A service whose answer could not be read is named, with why, in its card's words.
          */
-        function outcome(data) {
+        function outcome(data, service) {
             if (data && data.status === 'refused' && data.why === 'shared') {
                 return [BootstrapDialog.TYPE_DANGER, "{{ lang._('Not disconnected: OpenVPN finds this client only by its certificate\'s common name, which %s clients of the instance share, and its kill would end them all.') }}".replace('%s', count(data.clients))];
             }
@@ -238,10 +238,13 @@
             if (data && (data.status === 'disconnected' || data.status === 'gone')) {
                 return null;
             }
-            return [BootstrapDialog.TYPE_DANGER, "{{ lang._('It could not be disconnected.') }}"];
+            const unread = data && data.status === 'failed' && data.why ?
+                why({service: service, why: data.why, text: data.text}) : '';
+            return [BootstrapDialog.TYPE_DANGER, "{{ lang._('It could not be disconnected.') }}" + (unread ?
+                ' ' + service_text[service] + ': ' + $('<span/>').text(plain(unread)).html() : '')];
         }
 
-        /* The In and Out columns' help (settled point 5: each count's kind in the column's help): the note
+        /* The In and Out columns' help (each count's kind in the column's help): the note
            under the grid, as a tooltip on their headers. */
         function count_kind(column) {
             return $('<span/>').attr('title', plain("{{ lang._('In is what came from the user or peer, and Out what went to it, each as its service counts it: the captive portal the client\'s IP traffic, with what the coprocessor carried where os-xgs-npu\'s portal overlay runs; OpenVPN its encrypted link; IPsec the session\'s security associations; WireGuard the peer\'s transfer.') }}"))
@@ -319,7 +322,7 @@
                                 ajaxCall('/api/whoisonline/sessions/disconnect',
                                     {'service': row.service, 'where': plain(row.where), 'id': plain(row.id)}, function (data) {
                                         $('#wo-progress').removeClass('fa fa-spinner fa-pulse');
-                                        const said = outcome(data);
+                                        const said = outcome(data, row.service);
                                         if (said) {
                                             BootstrapDialog.alert({
                                                 type: said[0],

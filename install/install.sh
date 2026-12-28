@@ -33,12 +33,9 @@ done
 rm -rf "${PYC}"
 trap - EXIT
 
-# plugin files: src/ maps to /usr/local
-# The public keys a release must be signed with for self-update.py to install it (its SIGNED
-# RELEASES) are the set this tree holds and no other: the installed ones go first, so a key the tree
-# dropped goes with this install.
-rm -rf /usr/local/opnsense/scripts/whoisonline/release-keys
-cp -R "${HERE}/src/" /usr/local/
+# plugin files: src/ maps to /usr/local. copy-files.sh lays each of them down whole or not at all, and
+# leaves the release keys this tree holds and no other.
+sh "${HERE}/install/copy-files.sh" "${HERE}/src" /usr/local/ os-whoisonline
 chmod 644 /usr/local/opnsense/scripts/whoisonline/release-keys/*.pub
 chmod 755 /usr/local/opnsense/scripts/whoisonline/sessions.py /usr/local/opnsense/scripts/whoisonline/disconnect.py \
     /usr/local/opnsense/scripts/whoisonline/self-update.py /usr/local/opnsense/scripts/whoisonline/place-menu.sh
@@ -53,7 +50,9 @@ WHERE=$(/usr/local/opnsense/scripts/whoisonline/place-menu.sh)
 install -d -m 0755 /usr/local/share/os-whoisonline
 
 # reload configd actions, menu and ACL caches
-service configd restart > /dev/null
+# configd is asked again where another plugin's install was starting it at that moment, which its rc
+# script answers with an error
+service configd restart > /dev/null || { sleep 2; service configd restart > /dev/null; }
 # PHP keeps them in its own temporary directory on 26.7 (/var/lib/php/tmp); /tmp is where they were.
 # And the page as PHP compiled it, so an update is shown at once.
 rm -f /var/lib/php/tmp/opnsense_menu_cache.xml /var/lib/php/tmp/opnsense_acl_cache.json \
@@ -68,6 +67,11 @@ find /var/lib/php/cache -maxdepth 1 -iname '*_views_opnsense_whoisonline_*' -del
 chmod 755 /usr/local/opnsense/scripts/whoisonline/selfcheck.py /usr/local/opnsense/scripts/whoisonline/selfcheck_probe.php \
     /usr/local/etc/rc.syshook.d/start/50-whoisonline-selfcheck \
     /usr/local/etc/rc.syshook.d/update/50-whoisonline-selfcheck
+# pkg keeps a file it finds in the place of one of its own as <name>.pkgsave, and cron and OPNsense's hooks run
+# whatever lies in their folders: such a copy of a file of the plugin's is taken away.
+rm -f /usr/local/etc/cron.d/whoisonline-selfcheck.pkgsave \
+    /usr/local/etc/rc.syshook.d/start/50-whoisonline-selfcheck.pkgsave \
+    /usr/local/etc/rc.syshook.d/update/50-whoisonline-selfcheck.pkgsave
 /usr/sbin/daemon -f /usr/local/opnsense/scripts/whoisonline/selfcheck.py --after install --wait > /dev/null 2>&1 || true
 # selfcheck: end
 
