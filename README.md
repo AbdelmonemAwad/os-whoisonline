@@ -163,20 +163,22 @@ A Disconnect writes one line to the system log.
   on the second XGS 3300, and IPsec's on it and on the XGS 136 with tunnel flows on (the first lab, below).
   This page's rows gave each service's own figures on the appliances: the portal's, IPsec's, OpenVPN's
   and WireGuard's (below).
-- **Disconnect in hardware is measured on the second XGS 3300 only**, with an IPv4 portal session of a
-  client that also has IPv6 addresses: the last frame through the coprocessor came 0.23 to 0.27 s after
-  configd took the action with "Cut in hardware" on, and 0.66 to 1.13 s after with it off; the action's
-  answer came 2.4 to 4.5 s after, the hand-back's wait included. Not on the XGS 136, and not with an IPv6
-  address the session roamed to.
+- **Disconnect in hardware is measured on the second XGS 3300 and the XGS 136**, with an IPv4 portal
+  session of a client that also has IPv6 addresses. On the XGS 3300 the last frame through the coprocessor
+  came 0.23 to 0.27 s after configd took the action with "Cut in hardware" on, and 0.66 to 1.13 s after with
+  it off; the action's answer came 2.4 to 4.5 s after, the hand-back's wait included. On the XGS 136, with it
+  on, the last data came 0.22 s after and the answer 1.4 s after.
+- **A connection from an address the session roamed to can go on for a few seconds** (XGS 136): the download
+  of an IPv6 one stopped 0.2 s after the action, came back half a second later, and was over with the action's
+  answer, 2.4 s after. The portal lets such an address go at its own next round, every 5 s, and until then pf
+  still passes what the coprocessor no longer holds.
 
 ## Not yet, and why
 
 - **photographs of the page** - it was opened and used in a browser on the second XGS 3300
   ([What is tested](#what-is-tested)); its photographs are to be taken on the lab's appliances.
-- **a portal session on the XGS 136, and its Disconnect in hardware there** - no port of the lab's XGS 136
-  is chosen for a portal zone yet: its F1 port is the lab's control path.
-- **an IPv6 address a portal session roams to, in hardware, then Disconnect** - the lab PC has one IPv6
-  address on its link to the second XGS 3300, and the test needs a second one.
+- **an IPv6 address a portal session roams to, in hardware, then Disconnect, on the XGS 3300** - it ran on
+  the XGS 136 only ([What is tested](#what-is-tested)).
 - **a plain OPNsense** - the lab's OPNsense virtual machine could not be started for these runs.
 - **OpenVPN's TCP and IPv6 clients** - only a UDP IPv4 client was tried.
 - **other VPNs** - later, where their plugins are installed.
@@ -351,7 +353,20 @@ the page's own row of a portal session made for it, 1.0.4 first and then this co
 With the program back, the same button ended the session with both: the row went, and the system log had its
 line.
 
-Not tested: a plain OPNsense; a portal session on the XGS 136; an IPv6 address a portal session roams to;
+**A portal session on the XGS 136**, 2026-12-30, 22:53-22:55 UTC, OPNsense 26.7.11 with os-xgs-npu as it stood
+that night, 1.0.5 of this plugin: a zone on the LAN bridge for the test, one client let in, a download of
+200 Mbit/s in hardware from the XGS 3300, and Disconnect in its eighth second as the page sends it:
+
+- **the row** - one session, the client's three addresses (IPv4, IPv6 and link-local) in the zone's table, read
+  in 0.6 to 0.9 s;
+- **by IPv4** - one connection dropped in hardware, the last data 0.22 s after the command, the answer 1.4 s after;
+- **by the IPv6 address the session had roamed to** - one connection dropped in hardware and one handed back, the
+  last data 2.36 s after the command and the answer 2.37 s after, with half a second without data before it came
+  back ([Limits](#limits));
+- **after each** - no row left in the flow table with the answer, none six seconds later, and no state in pf; its
+  line in the system log.
+
+Not tested: a plain OPNsense; an IPv6 address a portal session roams to on the XGS 3300;
 OpenVPN's TCP and IPv6 clients; the self-update's present form answering that no release is published, on
 an appliance; and an update from the page's Update button. In its present form the self-update took 1.0.2 on the second XGS 3300 on 2026-12-21, run by the runner of XGS: Updates'
 *Plugins* tab, `plugins.py update os-whoisonline`, called from a shell - one of the seven plugins updated
