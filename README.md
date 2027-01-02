@@ -22,6 +22,10 @@
 
 One table of everyone connected: captive portal, OpenVPN, IPsec and WireGuard sessions side by side.
 
+**How to use its page**, tab by tab, with pictures and what each value means:
+[the user guide](https://npuforge.org/docs/manual/who-is-online/), and
+[the same in Arabic](https://npuforge.org/ar/manual/who-is-online/).
+
 > **1.0.5, the newest release (2026-12-28),** says why a disconnect could not be done. The first part,
 > released in 1.0.0 (2026-12-02): the four services read into one table, each service only for a user
 > who may open its own page, and a Disconnect for a portal login and an OpenVPN client. It ran on the second XGS 3300 and the XGS 136,
@@ -175,8 +179,6 @@ A Disconnect writes one line to the system log.
 
 ## Not yet, and why
 
-- **photographs of the page** - it was opened and used in a browser on the second XGS 3300
-  ([What is tested](#what-is-tested)); its photographs are to be taken on the lab's appliances.
 - **an IPv6 address a portal session roams to, in hardware, then Disconnect, on the XGS 3300** - it ran on
   the XGS 136 only ([What is tested](#what-is-tested)).
 - **a plain OPNsense** - the lab's OPNsense virtual machine could not be started for these runs.
